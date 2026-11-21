@@ -64,4 +64,9 @@ Python pipeline that turns a train video into a panorama, splits it into cars, l
 | Show_Pictures.py | Tk `PanoramaViewer` to browse pictures/CSV results |
 | README.md | Steps for adding a new car type with ID_Region_Maker |
 
+## Tests/
+| File | What it does |
+|---|---|
+| run_all.py | Runs every `test_*.py` (one test per file); prints "X Tests Pass X Fail" + failed names; `run_all.py NAME` shows one test's output. No tests yet |
+
 Ignored/not listed: `TEMP/`, `Database`, `*.mp4`, `*.csv`, `*.xlsx`.
