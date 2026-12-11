@@ -7,7 +7,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from paths import ROOT, VIDEOS_DIR, DATABASE_DIR
 
 
+NOTHING_TO_DO_EXIT = 3  # same value as Main_Script.NOTHING_TO_DO_EXIT
+
+
 def find_and_copy_missing_video():
+    """Copy one unprocessed video into the repo folder. Returns True if it copied one."""
     if not VIDEOS_DIR.is_dir():
         raise SystemExit(f"Videos folder not found: {VIDEOS_DIR} (set TRAIN_VIDEOS_DIR)")
 
@@ -24,9 +28,10 @@ def find_and_copy_missing_video():
                 destination = ROOT / filename
                 shutil.copy2(video_path, destination)
                 print(f"Copied '{filename}' to '{destination}' (no folder found).")
-                return  # Stop after handling one video
+                return True  # Stop after handling one video
 
     print("All videos have corresponding folders.")
+    return False
 
 if __name__ == "__main__":
-    find_and_copy_missing_video()
+    sys.exit(0 if find_and_copy_missing_video() else NOTHING_TO_DO_EXIT)
