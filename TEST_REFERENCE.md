@@ -2,7 +2,7 @@
 
 Run: `python3 Tests/run_all.py` → "X Tests Pass X Fail" + failed names. One test: `python3 Tests/run_all.py <name>`. Exit code 0 = pass.
 
-Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Shared helpers: `Tests/_helpers.py` (`make_layout`, `add_clip`, `run_prep` for the Prep tests).
+Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Shared helpers: `Tests/_helpers.py` (`make_layout`, `add_clip`, `run_prep` for the Prep tests; `viewer_skip_reason`, `make_viewer_files`, `load_viewer` for the Show_Pictures tests: synthetic train in a temp TEMP folder; the Tk ones need a display and Pillow's ImageTk, so run them as `xvfb-run -a <venv python> Tests/<test>`; else they print SKIPPED).
 
 | Test | What it checks |
 |---|---|
@@ -20,3 +20,8 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 | test_id_rules.py | Car_Proccessing/id_rules.py: first_valid, regions read lazily and capped, older strategies unchanged, real Diesel / Boxcar rules |
 | test_id_rules_settings.py | Settings/car_ID_rules.json vs the region files: no rule asks for more regions than exist, second-location types use them |
 | test_read_ids_second_region.py | Read_IDs.process_car with real Settings + fake OCR: Diesel falls back to the second region, stops after the first good read (skipped without cv2) |
+| test_main_view_option.py | `Main_Script.main(["--view"])` runs Tools/Show_Pictures.py right before the save; a normal run never does |
+| test_view_window_math.py | Tools/view_window.py: zoom caps, strip around the window, redraw only when it leaves the strip, clipping, text_y without cars |
+| test_show_pictures_no_display.py | Tools/Show_Pictures.py with no DISPLAY prints a message and exits 0 (skipped without ImageTk) |
+| test_show_pictures_no_cars.py | Viewer with a header-only split_metadata.csv draws and zooms (was UnboundLocalError); needs a display |
+| test_show_pictures_memory.py | Viewer on a synthetic 30,000 px panorama at max zoom: drawn strip no wider than the window plus margin, peak RSS under 1 GB (child process, 3 GB address limit); needs a display |
