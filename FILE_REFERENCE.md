@@ -7,7 +7,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 - Pick and copy the input video → Prep/Choose_Video.py
 - Clear and set up `TEMP/` → Prep/Clear_Folder.py
 - Video alignment (rail/body angle) → Prep/Align_Video.py
-- Video → panorama (used by pipeline) → Video_to_Panorama/Rectangle_Tracking_Panorama.py
+- Video → panorama (used by pipeline) → Video_to_Panorama/Rectangle_Tracking_Panorama.py, Video_to_Panorama/panorama_io.py, paths.py (`PANORAMA_FILE`)
 - Other panorama methods (not in pipeline) → Video_to_Panorama/Dot_Tracking_Panorama.py, Static_Strip_Panorama.py, Old_Rectangle_Tracking.py
 - Split panorama into cars → Image_Prep/Split_Panorama.py
 - Crop cars to height → Image_Prep/Crop_To_Car_Height.py
@@ -21,7 +21,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 | File | What it does |
 |---|---|
 | Main_Script.py | Entry point; runs `RANGE_SCRIPTS` (list at top) in order; stops at the first failed step (exit 3 from Choose_Video = nothing to do, stops quietly) |
-| paths.py | Folder paths (`ROOT`, `VIDEOS_DIR`, `DATABASE_DIR`, `TEMP_DIR`, `VIDEO_FILE`), from the file's own folder; `TRAIN_VIDEOS_DIR` overrides Videos |
+| paths.py | Folder paths (`ROOT`, `VIDEOS_DIR`, `DATABASE_DIR`, `TEMP_DIR`, `VIDEO_FILE`) and `PANORAMA_FILE` (PNG), from the file's own folder; `TRAIN_VIDEOS_DIR` overrides Videos |
 | requirements.txt | Python dependencies |
 
 ## Prep/
@@ -35,7 +35,8 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Video_to_Panorama/
 | File | What it does |
 |---|---|
-| Rectangle_Tracking_Panorama.py | Active panorama builder: `find_rectangles`, `match_rects`, `main` |
+| Rectangle_Tracking_Panorama.py | Active panorama builder: `find_rectangles`, `match_rects`, `main`; saves `PANORAMA_FILE` |
+| panorama_io.py | `PanoramaBuffer` (strips into one array), `save_image` (raises if the write fails); used by the builders |
 | Dot_Tracking_Panorama.py | Alternative: feature-point tracking (`main`) |
 | Static_Strip_Panorama.py | Alternative: static strip stitching |
 | Old_Rectangle_Tracking.py | Older rectangle tracking, kept for reference |

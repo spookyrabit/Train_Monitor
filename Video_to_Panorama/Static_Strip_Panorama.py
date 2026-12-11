@@ -1,5 +1,11 @@
 import cv2
 import numpy as np
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import PANORAMA_FILE  # noqa: E402
+from panorama_io import save_image  # noqa: E402
 
 video_path = "train.mp4"
 cap = cv2.VideoCapture(video_path)
@@ -21,5 +27,5 @@ while ret:
 
 # Stack all columns side-by-side
 panorama_img = np.concatenate(panorama, axis=1)
-cv2.imwrite("TEMP/train_panorama.jpg", panorama_img)
+save_image(PANORAMA_FILE, panorama_img)
 cap.release()

@@ -2,8 +2,14 @@ import tkinter as tk
 from PIL import Image, ImageTk
 import csv
 import os
+import sys
+from pathlib import Path
 
-PANORAMA_PATH = "TEMP/train_panorama.jpg"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import PANORAMA_FILE  # noqa: E402
+
+PANORAMA_PATH = str(PANORAMA_FILE)
+Image.MAX_IMAGE_PIXELS = None  # our own output: a long train is wider than the default size limit
 METADATA_PATH = "TEMP/split_metadata.csv"
 CARINFO_PATH = "TEMP/Train_car_IDs.csv"
 
