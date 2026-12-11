@@ -2,40 +2,89 @@
 
 PanoramaBuffer fills one preallocated array strip by strip, so memory stays near one panorama
 (a list of strips plus np.hstack needs about twice that).
+StripWidths turns the train's speed (px per frame) into whole strip widths, so the panorama grows
+by the distance the train moved and cars keep their real proportions at any speed.
 save_image writes a file and raises a clear error when the write fails.
 """
 import numpy as np
 
 MIN_CAPACITY_FRAMES = 256  # used when the video does not report its frame count
+MIN_STEP_PX = 1.0          # a frame whose train moved less than this adds no strip
 
 
 class PanoramaBuffer:
-    """Strips side by side in one array. Grows (by half) only if the video has more frames than reported."""
+    """Strips side by side in one array. Grows (by half) only if the video has more frames than reported.
 
-    def __init__(self, height, strip_width, expected_frames=0, channels=3):
+    Every strip must be strip_width wide, unless any_width=True: then each strip may have its own width
+    and strip_width is only the typical width that sizes the array (expected_frames * strip_width columns).
+    """
+
+    def __init__(self, height, strip_width, expected_frames=0, channels=3, any_width=False):
         self.strip_width = strip_width
-        self.count = 0
-        self.capacity = max(int(expected_frames), MIN_CAPACITY_FRAMES)
-        self.data = np.empty((height, self.capacity * strip_width, channels), dtype=np.uint8)
+        self.any_width = any_width
+        self.count = 0   # strips added
+        self.width = 0   # columns filled
+        columns = max(int(expected_frames), MIN_CAPACITY_FRAMES) * strip_width
+        self.data = np.empty((height, columns, channels), dtype=np.uint8)
+
+    @property
+    def capacity(self):
+        """How many strips of strip_width fit before the array grows."""
+        return self.data.shape[1] // self.strip_width
 
     def add(self, strip):
-        """Copies one strip (height x strip_width x channels) in. A strip of another size raises ValueError."""
-        if strip.shape != (self.data.shape[0], self.strip_width, self.data.shape[2]):
+        """Copies one strip (height x width x channels) in. A strip of another size raises ValueError."""
+        height, width, channels = strip.shape
+        fits = height == self.data.shape[0] and channels == self.data.shape[2]
+        fits = fits and (width >= 1 if self.any_width else width == self.strip_width)
+        if not fits:
+            wanted = "any" if self.any_width else self.strip_width
             raise ValueError(f"Strip {strip.shape} does not fit the panorama "
-                             f"({self.data.shape[0]} x {self.strip_width} x {self.data.shape[2]})")
-        if self.count == self.capacity:
-            self.capacity += max(self.capacity // 2, MIN_CAPACITY_FRAMES)
-            bigger = np.empty((self.data.shape[0], self.capacity * self.strip_width, self.data.shape[2]),
-                              dtype=np.uint8)
-            bigger[:, :self.data.shape[1]] = self.data
+                             f"({self.data.shape[0]} x {wanted} x {self.data.shape[2]})")
+        while self.width + width > self.data.shape[1]:
+            columns = self.data.shape[1]
+            columns += max(columns // 2, MIN_CAPACITY_FRAMES * self.strip_width)
+            bigger = np.empty((self.data.shape[0], columns, self.data.shape[2]), dtype=np.uint8)
+            bigger[:, :self.width] = self.data[:, :self.width]
             self.data = bigger
-        x = self.count * self.strip_width
-        self.data[:, x:x + self.strip_width] = strip
+        self.data[:, self.width:self.width + width] = strip
+        self.width += width
         self.count += 1
 
     def image(self):
         """The panorama of the strips added so far (a view; no copy)."""
-        return self.data[:, :self.count * self.strip_width]
+        return self.data[:, :self.width]
+
+
+class StripWidths:
+    """Whole-pixel strip width for each frame from the train's speed (dx, px per frame; the sign is ignored).
+
+    The part of a pixel that does not fit is carried to the next frame, so the strips together are
+    as wide as the distance the train moved. A frame below min_step adds nothing (train stopped, or no
+    train yet / any more) and carries nothing. max_width caps one strip; what the cap cuts off is
+    carried on, not lost.
+    """
+
+    def __init__(self, min_step=MIN_STEP_PX, max_width=None):
+        self.min_step = min_step
+        self.max_width = max_width
+        self.carry = 0.0     # distance moved that no strip holds yet (kept for the next frame)
+        self.travelled = 0.0  # sum of the |dx| that counted
+        self.width = 0       # sum of the widths given
+
+    def next(self, dx):
+        """The strip width (0 = take no strip) for a frame in which the train moved dx px."""
+        step = abs(float(dx))
+        if not step >= self.min_step:  # also true for nan
+            return 0
+        self.travelled += step
+        total = self.carry + step
+        width = int(total)
+        if self.max_width is not None:
+            width = min(width, int(self.max_width))
+        self.carry = total - width
+        self.width += width
+        return width
 
 
 def save_image(path, image, writer=None):

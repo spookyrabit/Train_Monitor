@@ -13,6 +13,9 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 | test_main_stops_when_nothing_to_do.py | Choose_Video exit 3 (nothing to do): Main_Script exits 0, later steps don't run |
 | test_prep_paths.py | `paths.py` constants and Choose_Video, Clear_Folder, Save_Train_Info run from another cwd on a temp layout |
 | test_panorama_buffer.py | `PanoramaBuffer` (Video_to_Panorama/panorama_io.py): strips in order, growth past the reported frame count, wrong-size strip refused |
+| test_panorama_strip_widths.py | `StripWidths` (Video_to_Panorama/panorama_io.py): strips add up to the distance travelled (fraction carried), either direction, none below `MIN_STEP_PX`, cap loses no distance |
+| test_panorama_buffer_any_width.py | `PanoramaBuffer(any_width=True)`: strips of changing width in order, growth, wrong height refused, fixed-width default unchanged |
+| test_panorama_strip_follows_speed.py | `Rectangle_Tracking_Panorama.main` on a synthetic train (fast, stopped, slow; left and right): width = distance, strips follow the speed, cars keep their width (skipped without cv2/tqdm) |
 | test_panorama_save.py | `save_image` raises when the write fails or raises; `PANORAMA_FILE` is a PNG used by Split_Panorama, Show_Pictures, Rectangle_Tracking_Panorama |
 | test_panorama_wider_than_jpeg.py | A panorama over 65,500 px wide saves as PNG and reads back; JPEG is refused (skipped without cv2) |
 | test_align_angle_rules.py | Prep/align_angle.py: normalise to (-45, 45], clamp, even frame sampling, rail vs body choice, skip for tiny tilt |
