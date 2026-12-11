@@ -6,7 +6,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 - Pipeline order / entry point → Main_Script.py
 - Pick and copy the input video → Prep/Choose_Video.py
 - Clear and set up `TEMP/` → Prep/Clear_Folder.py
-- Video alignment (rail/body angle) → Prep/Align_Video.py
+- Video alignment (rail/body angle) → Prep/Align_Video.py, Prep/align_angle.py
 - Video → panorama (used by pipeline) → Video_to_Panorama/Rectangle_Tracking_Panorama.py, Video_to_Panorama/panorama_io.py, paths.py (`PANORAMA_FILE`)
 - Other panorama methods (not in pipeline) → Video_to_Panorama/Dot_Tracking_Panorama.py, Static_Strip_Panorama.py, Old_Rectangle_Tracking.py
 - Split panorama into cars → Image_Prep/Split_Panorama.py
@@ -29,7 +29,8 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 |---|---|
 | Choose_Video.py | `find_and_copy_missing_video()`: copies in a not-yet-processed video; exit 3 if there is none |
 | Clear_Folder.py | Deletes a stale `train.mp4`, empties/recreates `TEMP/`, renames the new video to `train.mp4`, writes `TEMP/Video_Name.txt` |
-| Align_Video.py | `main()`: rectangles and rail angle to align the video (CUDA or CPU edges) |
+| Align_Video.py | `estimate_angle`, `main()`: rail angle (else body angle) to align the video; skips the rewrite for a tiny tilt |
+| align_angle.py | Angle rules without OpenCV: `normalize_angle`, `clamp_angle`, `sample_frame_indexes`, `choose_angle`, `needs_rotation` |
 | Save_Train_Info.py | Reads `TEMP/Video_Name.txt`, moves results to `Database/<video>/` (the done marker), deletes `train.mp4` |
 
 ## Video_to_Panorama/

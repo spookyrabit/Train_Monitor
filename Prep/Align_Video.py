@@ -7,17 +7,21 @@ Uses two indicators:
   (1) Dominant rectangular shapes on the train body
   (2) Horizontal line segments (the visible rail) near the bottom of the frame
 
-Heavily favors the rail-based angle when present.
+The rail angle is used when a rail is found; otherwise the body angle alone (clamped to +-RAIL_MAX_ANGLE).
+The angle rules are in align_angle.py.
 
-Creates: TEMP/first_rotated_preview.jpg and overwrites the input video with an aligned version.
+Creates: TEMP/first_rotated_preview.jpg and overwrites the input video with an aligned version,
+unless the tilt is under MIN_ROTATE_ANGLE: then the video stays as it is.
 """
 
 import cv2
 import numpy as np
 from pathlib import Path
-import random
 from tqdm import tqdm
 import os
+
+from align_angle import (RAIL_MAX_ANGLE, ANGLE_SAMPLE_FRAMES, MIN_ROTATE_ANGLE, normalize_angle,
+                         sample_frame_indexes, choose_angle, needs_rotation)
 
 # -------------------------
 # CONFIGURATION
@@ -28,16 +32,12 @@ TEMP_DIR.mkdir(exist_ok=True)
 OUTPUT_PREVIEW = TEMP_DIR / "first_rotated_preview.jpg"
 
 # Detection params
-ANGLE_SAMPLE_FRAMES = 8
 MIN_RECT_AREA = 250
 RECT_APPROX_EPS = 0.05
 MIN_ASPECT = 0.05
 MAX_ASPECT = 20.0
 MIN_SOLIDITY = 0.1
 RAIL_REGION_HEIGHT_RATIO = 0.35  # bottom 35% of frame used to detect rail lines
-RAIL_MAX_ANGLE = 15.0
-RECT_WEIGHT = 0.3     # body confidence weight
-RAIL_WEIGHT = 0.7     # rail confidence weight
 FORCE_CPU = False
 
 # -------------------------
@@ -94,11 +94,8 @@ def find_rectangles(edges):
 def compute_frame_body_angle(rects):
     angles = []
     for poly in rects:
-        rect = cv2.minAreaRect(poly)
-        angle = rect[2]
-        if rect[1][0] < rect[1][1]:
-            angle += 90
-        angles.append(angle)
+        # The tilt is the rectangle's angle modulo 90, whichever side OpenCV calls its width.
+        angles.append(normalize_angle(cv2.minAreaRect(poly)[2]))
     return np.median(angles) if len(angles) > 0 else None
 
 def compute_rail_angle(gray):
@@ -111,7 +108,7 @@ def compute_rail_angle(gray):
     if lines is None:
         return None
     frame_angles = []
-    for x1, y1, x2, y2 in lines[:, 0]:
+    for x1, y1, x2, y2 in lines.reshape(-1, 4):  # (N,1,4) in OpenCV 4, (N,4) in OpenCV 5
         a = np.degrees(np.arctan2(y2 - y1, x2 - x1))
         if abs(a) < RAIL_MAX_ANGLE:
             frame_angles.append(a)
@@ -120,23 +117,17 @@ def compute_rail_angle(gray):
 # -------------------------
 # MAIN
 # -------------------------
-def main():
-    use_cuda = has_cuda()
-    print(f"[INFO] CUDA available: {use_cuda} (not used in this step)")
-    print(f"[INFO] Analyzing: {VIDEO_PATH}")
-
-    cap = cv2.VideoCapture(VIDEO_PATH)
+def estimate_angle(video_path):
+    """The tilt of the video in degrees (0.0 if nothing was found). The same video always gives the same angle."""
+    cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
-        raise FileNotFoundError(f"Cannot open {VIDEO_PATH}")
+        raise FileNotFoundError(f"Cannot open {video_path}")
 
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
-    sample_idxs = sorted(random.sample(range(total_frames),
-                        min(ANGLE_SAMPLE_FRAMES, total_frames)))
-
     body_angles = []
     rail_angles = []
 
-    for idx in sample_idxs:
+    for idx in sample_frame_indexes(total_frames, ANGLE_SAMPLE_FRAMES):
         cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
         ret, frame = cap.read()
         if not ret:
@@ -155,17 +146,37 @@ def main():
 
     cap.release()
 
-    final_body_angle = np.median(body_angles) if len(body_angles) > 0 else 0.0
-    final_rail_angle = np.median(rail_angles) if len(rail_angles) > 0 else 0.0
-
-    if len(rail_angles) > 0:
-        combined_angle = final_rail_angle
-        print(f"[INFO] Using rail-only angle ({len(rail_angles)} frames): {final_rail_angle:.2f}°")
+    angle, source = choose_angle(rail_angles, body_angles)
+    if source == "rail":
+        print(f"[INFO] Using rail angle ({len(rail_angles)} frames): {angle:.2f}°")
+    elif source == "body":
+        print(f"[INFO] No rail found; using body angle ({len(body_angles)} frames, limit ±{RAIL_MAX_ANGLE}°): {angle:.2f}°")
     else:
-        combined_angle = RECT_WEIGHT * final_body_angle + RAIL_WEIGHT * final_rail_angle
-        print(f"[INFO] Body angle: {final_body_angle:.2f}°, Rail angle: {final_rail_angle:.2f}° → Combined: {combined_angle:.2f}°")
+        print("[INFO] No rail and no train body found: angle 0.00°")
+    return angle
 
+
+def save_preview(video_path):
+    """Writes the first frame of the video to OUTPUT_PREVIEW."""
+    cap = cv2.VideoCapture(str(video_path))
+    ret, preview = cap.read()
+    cap.release()
+    if ret and not cv2.imwrite(str(OUTPUT_PREVIEW), preview):
+        raise RuntimeError(f"Cannot save preview {OUTPUT_PREVIEW}")
+
+
+def main():
+    use_cuda = has_cuda()
+    print(f"[INFO] CUDA available: {use_cuda} (not used in this step)")
+    print(f"[INFO] Analyzing: {VIDEO_PATH}")
+
+    combined_angle = estimate_angle(VIDEO_PATH)
     print(f"[INFO] Estimated dominant train angle: {combined_angle:.2f}°")
+
+    if not needs_rotation(combined_angle):
+        save_preview(VIDEO_PATH)
+        print(f"[INFO] Tilt is under {MIN_ROTATE_ANGLE}°: video left as it is.")
+        return
 
     # -------------------------
     # Apply rotation (corrected sign)
