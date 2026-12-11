@@ -14,3 +14,6 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 | test_panorama_buffer.py | `PanoramaBuffer` (Video_to_Panorama/panorama_io.py): strips in order, growth past the reported frame count, wrong-size strip refused |
 | test_panorama_save.py | `save_image` raises when the write fails or raises; `PANORAMA_FILE` is a PNG used by Split_Panorama, Show_Pictures, Rectangle_Tracking_Panorama |
 | test_panorama_wider_than_jpeg.py | A panorama over 65,500 px wide saves as PNG and reads back; JPEG is refused (skipped without cv2) |
+| test_align_angle_rules.py | Prep/align_angle.py: normalise to (-45, 45], clamp, even frame sampling, rail vs body choice, skip for tiny tilt |
+| test_align_body_angle_opencv.py | `cv2.minAreaRect` on drawn rectangles + `normalize_angle` gives the true tilt (skipped without cv2) |
+| test_align_video_synthetic.py | Prep/Align_Video.py on tiny synthetic videos: level = file untouched, tilted = right sign, rotated, repeatable (skipped without cv2) |
