@@ -24,7 +24,7 @@ def run_script(path):
         subprocess.run([
             "python",
             path
-        ], check=True, cwd=os.path.dirname(os.path.abspath(__file__)).split("Cycles")[0])
+        ], check=True, cwd=os.path.dirname(os.path.abspath(__file__)))
         print(f"[{ts}] Completed: {path}")
     except subprocess.CalledProcessError as e:
         print(f"[{ts}] Error ({path}): {e}")

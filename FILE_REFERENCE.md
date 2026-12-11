@@ -21,6 +21,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 | File | What it does |
 |---|---|
 | Main_Script.py | Entry point; runs `RANGE_SCRIPTS` (list at top) in order |
+| paths.py | Folder paths (`ROOT`, `VIDEOS_DIR`, `DATABASE_DIR`, `TEMP_DIR`, `VIDEO_FILE`), from the file's own folder; `TRAIN_VIDEOS_DIR` overrides Videos |
 | requirements.txt | Python dependencies |
 
 ## Prep/
