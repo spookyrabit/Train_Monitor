@@ -16,7 +16,7 @@ files_to_move = [TEMP_DIR / "train_car_labels.csv",
 
 # Read the folder name from the text file
 with open(txt_file_path, "r") as f:
-    folder_name = f.read().strip()  # "10-25-2025 14:10:00"
+    folder_name = f.read()  # "10-25-2025 14:10:00" (exact, as Clear_Folder and Choose_Video use it)
 
 # Create the target folder if it doesn't exist
 target_folder = DATABASE_DIR / folder_name
