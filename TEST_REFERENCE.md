@@ -6,4 +6,4 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 
 | Test | What it checks |
 |---|---|
-| (no tests yet) | |
+| test_prep_paths.py | `paths.py` constants and Choose_Video, Clear_Folder, Save_Train_Info run from another cwd on a temp layout |

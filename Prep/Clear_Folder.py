@@ -1,10 +1,9 @@
 import shutil
+import sys
 from pathlib import Path
 
-# Define base directories
-BASE_PATH = Path("/home/spooky/Documents/Train_Monitor")
-DATABASE_PATH = BASE_PATH / "Database"
-TEMP_FOLDER = BASE_PATH / "TEMP"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import ROOT as BASE_PATH, DATABASE_DIR as DATABASE_PATH, TEMP_DIR as TEMP_FOLDER, VIDEO_FILE
 
 # 1. Delete TEMP if it exists
 if TEMP_FOLDER.exists() and TEMP_FOLDER.is_dir():
@@ -34,7 +33,7 @@ new_db_folder.mkdir(parents=True, exist_ok=True)
 print(f"Created database folder: {new_db_folder}")
 
 # 5. Rename the video to 'train.mp4'
-new_video_path = BASE_PATH / "train.mp4"
+new_video_path = VIDEO_FILE
 video_path.rename(new_video_path)
 print(f"Renamed video to: {new_video_path.name}")
 
