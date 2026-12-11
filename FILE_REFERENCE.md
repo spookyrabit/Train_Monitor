@@ -20,14 +20,14 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Root
 | File | What it does |
 |---|---|
-| Main_Script.py | Entry point; runs `RANGE_SCRIPTS` (list at top) in order |
+| Main_Script.py | Entry point; runs `RANGE_SCRIPTS` (list at top) in order; stops at the first failed step (exit 3 from Choose_Video = nothing to do, stops quietly) |
 | paths.py | Folder paths (`ROOT`, `VIDEOS_DIR`, `DATABASE_DIR`, `TEMP_DIR`, `VIDEO_FILE`), from the file's own folder; `TRAIN_VIDEOS_DIR` overrides Videos |
 | requirements.txt | Python dependencies |
 
 ## Prep/
 | File | What it does |
 |---|---|
-| Choose_Video.py | `find_and_copy_missing_video()`: copies in a not-yet-processed video |
+| Choose_Video.py | `find_and_copy_missing_video()`: copies in a not-yet-processed video; exit 3 if there is none |
 | Clear_Folder.py | Empties/recreates `TEMP/`, writes `TEMP/Video_Name.txt` |
 | Align_Video.py | `main()`: rectangles and rail angle to align the video (CUDA or CPU edges) |
 | Save_Train_Info.py | Reads `TEMP/Video_Name.txt`, saves the run's output |

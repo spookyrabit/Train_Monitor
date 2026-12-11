@@ -1,7 +1,14 @@
 # run_range_once.py
 import subprocess
-import os
+import sys
+import time
 from datetime import datetime
+
+from paths import ROOT
+
+# Exit code of Prep/Choose_Video.py when no video needs processing: a normal stop, not a failure.
+NOTHING_TO_DO_EXIT = 3
+CHOOSE_VIDEO = "Prep/Choose_Video.py"
 
 RANGE_SCRIPTS = [
     r"Prep/Choose_Video.py",
@@ -18,20 +25,30 @@ RANGE_SCRIPTS = [
 ]
 
 def run_script(path):
+    """Run one step. Returns its exit code."""
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(f"[{ts}] Running: {path}")
-    try:
-        subprocess.run([
-            "python",
-            path
-        ], check=True, cwd=os.path.dirname(os.path.abspath(__file__)))
-        print(f"[{ts}] Completed: {path}")
-    except subprocess.CalledProcessError as e:
-        print(f"[{ts}] Error ({path}): {e}")
+    start = time.monotonic()
+    result = subprocess.run([sys.executable, path], cwd=ROOT)
+    took = time.monotonic() - start
+    if result.returncode == 0:
+        print(f"[{ts}] Completed: {path} ({took:.1f} s)")
+    else:
+        print(f"[{ts}] Exit {result.returncode}: {path} (after {took:.1f} s)")
+    return result.returncode
 
 def main():
     for script in RANGE_SCRIPTS:
-        run_script(script)
+        code = run_script(script)
+        if code == 0:
+            continue
+        if script == CHOOSE_VIDEO and code == NOTHING_TO_DO_EXIT:
+            print("No video needs processing. Stopping.")
+            return 0
+        # A failed step: the later steps would work on missing or stale files, so stop here.
+        print(f"Stopped at {script}; the remaining steps did not run.")
+        return code or 1
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
