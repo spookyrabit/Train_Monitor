@@ -9,7 +9,8 @@ Post-alignment rectangle tracking and panorama generation:
 3) Tracks motion using rectangle matching
 4) Produces:
    - debug tracking preview
-   - panorama strip image
+   - panorama strip image: every frame adds a strip as wide as the train moved (|ema_dx| px),
+     so cars keep their real proportions at any train speed
    - metadata CSV
 """
 
@@ -23,7 +24,7 @@ import csv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from paths import PANORAMA_FILE  # noqa: E402
-from panorama_io import PanoramaBuffer, save_image  # noqa: E402
+from panorama_io import PanoramaBuffer, StripWidths, MIN_STEP_PX, save_image  # noqa: E402
 
 # =========================
 # USER-TUNABLE PARAMETERS
@@ -45,7 +46,13 @@ MIN_SOLIDITY = 0.1
 
 # Panorama sampling
 SCAN_X = 0.5
-BASE_STRIP_WIDTH = 35
+# Each frame's strip is |ema_dx| px wide (the distance the train moved since the last frame);
+# a frame with less movement than MIN_STEP_PX adds none (train stopped, or no train yet / any more).
+# MIN_STEP_PX comes from panorama_io. The slit around SCAN_X must hold the largest step one frame can
+# have: MAX_POINT_DX is the largest dx the tracking accepts, so no strip is wider than MAX_STRIP_WIDTH.
+MAX_STRIP_WIDTH = int(MAX_POINT_DX) + 1
+# Only sizes the panorama buffer (frames x this); it does not cut anything.
+TYPICAL_STRIP_WIDTH = 35
 
 # Preview / debug
 SHOW_PREVIEW = False
@@ -177,8 +184,11 @@ def main():
     scale_y = h / det_h
     scan_x_px = int(w * SCAN_X)
 
+    max_strip_w = min(MAX_STRIP_WIDTH, w)  # the slit must fit in the frame
+    widths = StripWidths(MIN_STEP_PX, max_strip_w)
+
     prev_rects = []
-    panorama = None  # PanoramaBuffer, made with the first frame's real size
+    panorama = None  # PanoramaBuffer, made with the first strip
     meta = []
     ema_dx = 0.0
     first_measure = True
@@ -204,7 +214,9 @@ def main():
             cx_cur, cy_cur = rects[c]["centroid"]
             dx = (cx_cur - cx_prev) * scale_x
             dy = (cy_cur - cy_prev) * scale_y
-            angle_deg = math.degrees(math.atan2(dy, dx))
+            # angle from the horizontal; abs(dx) so a train moving left (dx < 0, atan2 gives about 180)
+            # is measured like one moving right. The strip width needs the speed in both directions.
+            angle_deg = math.degrees(math.atan2(dy, abs(dx)))
             if abs(dx) > MAX_POINT_DX or abs(angle_deg) > MAX_ANGLE_DEG:
                 continue
             dxs.append(dx)
@@ -224,12 +236,19 @@ def main():
         else:
             med_dx = 0.0
 
-        # Panorama strip sampling
-        strip_w = BASE_STRIP_WIDTH
-        strip_x = scan_x_px - strip_w // 2
-        if panorama is None:
-            panorama = PanoramaBuffer(frame.shape[0], strip_w, total_frames, frame.shape[2])
-        panorama.add(frame[:, strip_x:strip_x + strip_w, :])
+        # Panorama strip sampling: as wide as the train moved (0 = this frame adds nothing)
+        strip_w = widths.next(ema_dx)
+        if strip_w > 0:
+            strip_x = min(max(scan_x_px - strip_w // 2, 0), w - strip_w)
+            if panorama is None:
+                panorama = PanoramaBuffer(frame.shape[0], TYPICAL_STRIP_WIDTH, total_frames,
+                                          frame.shape[2], any_width=True)
+            strip = frame[:, strip_x:strip_x + strip_w, :]
+            if ema_dx > 0:
+                # Train moving right: the strips come in reverse order, so mirror each one too and the
+                # panorama is a clean mirror image (without it each strip stays upright inside a reversed row of strips).
+                strip = strip[:, ::-1, :]
+            panorama.add(strip)
         cumulative_distance_full += ema_dx
 
         # Preview
@@ -248,6 +267,7 @@ def main():
             "frame": frame_idx,
             "scan_x": scan_x_px,
             "strip_w": strip_w,
+            "ema_dx": ema_dx,
             "med_dx_full": med_dx,
             "near_shapes": len(rects)
         })
@@ -260,12 +280,6 @@ def main():
     cap.release()
     cv2.destroyAllWindows()
 
-    # build panorama
-    if panorama is not None and panorama.count > 0:
-        image = panorama.image()
-        save_image(OUTPUT_PANORAMA, image)
-        print(f"Saved panorama: {Path(OUTPUT_PANORAMA).resolve()} width={image.shape[1]}")
-
     # write metadata
     if len(meta) > 0:
         with open(OUTPUT_META, 'w', newline='') as f:
@@ -273,6 +287,14 @@ def main():
             writer.writeheader()
             writer.writerows(meta)
         print(f"Saved metadata CSV: {Path(OUTPUT_META).resolve()}")
+
+    # build panorama
+    if panorama is None or panorama.count == 0:
+        raise SystemExit(f"No frame of {VIDEO_PATH} moved the train by {MIN_STEP_PX} px or more: no panorama made")
+    image = panorama.image()
+    save_image(OUTPUT_PANORAMA, image)
+    print(f"Saved panorama: {Path(OUTPUT_PANORAMA).resolve()} width={image.shape[1]} "
+          f"({panorama.count} of {frame_idx} frames used; train moved {widths.travelled:.0f} px)")
 
 if __name__=="__main__":
     main()

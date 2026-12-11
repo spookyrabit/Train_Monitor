@@ -36,8 +36,8 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Video_to_Panorama/
 | File | What it does |
 |---|---|
-| Rectangle_Tracking_Panorama.py | Active panorama builder: `find_rectangles`, `match_rects`, `main`; saves `PANORAMA_FILE` |
-| panorama_io.py | `PanoramaBuffer` (strips into one array), `save_image` (raises if the write fails); used by the builders |
+| Rectangle_Tracking_Panorama.py | Active panorama builder: `find_rectangles`, `match_rects`, `main`; each frame's strip is `abs(ema_dx)` px wide (none below `MIN_STEP_PX`), mirrored if the train moves right; saves `PANORAMA_FILE`, writes `TEMP/panorama_meta.csv` (`strip_w`, `ema_dx`) |
+| panorama_io.py | `PanoramaBuffer` (strips into one array; `any_width` = strips of any width), `StripWidths` (speed → whole-pixel strip widths, carries the fraction; `MIN_STEP_PX`), `save_image` (raises if the write fails); used by the builders |
 | Dot_Tracking_Panorama.py | Alternative: feature-point tracking (`main`) |
 | Static_Strip_Panorama.py | Alternative: static strip stitching |
 | Old_Rectangle_Tracking.py | Older rectangle tracking, kept for reference |
