@@ -3,7 +3,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from paths import ROOT as BASE_PATH, DATABASE_DIR as DATABASE_PATH, TEMP_DIR as TEMP_FOLDER, VIDEO_FILE
+from paths import ROOT as BASE_PATH, TEMP_DIR as TEMP_FOLDER, VIDEO_FILE
+
+# 0. Delete train.mp4 left by an earlier run, so it is never taken as the new video
+if VIDEO_FILE.exists():
+    VIDEO_FILE.unlink()
+    print(f"Deleted old video: {VIDEO_FILE}")
 
 # 1. Delete TEMP if it exists
 if TEMP_FOLDER.exists() and TEMP_FOLDER.is_dir():
@@ -15,22 +20,22 @@ TEMP_FOLDER.mkdir(parents=True, exist_ok=True)
 print(f"Created new folder: {TEMP_FOLDER}")
 
 # 3. Find the video that was copied (should only be one .mp4 file)
-videos = list(BASE_PATH.glob("*.mp4"))
+videos = [p for p in BASE_PATH.glob("*.mp4") if p != VIDEO_FILE]
 if not videos:
-    print("No video found in Train_Monitor directory.")
-    exit(1)
+    print(f"No video found in {BASE_PATH}.")
+    sys.exit(1)
 
 if len(videos) > 1:
-    print("Warning: Multiple videos found. Using the first one found.")
-    
+    names = ", ".join(v.name for v in videos)
+    print(f"Error: several videos in {BASE_PATH}: {names}. Remove the extra ones and run again.")
+    sys.exit(1)
+
 video_path = videos[0]
 video_name = video_path.stem  # e.g. "10-22-2025 13:22:00"
 print(f"Processing video: {video_path.name}")
 
-# 4. Create the corresponding Database folder
-new_db_folder = DATABASE_PATH / video_name
-new_db_folder.mkdir(parents=True, exist_ok=True)
-print(f"Created database folder: {new_db_folder}")
+# 4. The Database folder is made by Save_Train_Info when the run is saved, not here:
+#    a folder there means the video is done.
 
 # 5. Rename the video to 'train.mp4'
 new_video_path = VIDEO_FILE
