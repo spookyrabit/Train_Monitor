@@ -28,9 +28,9 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 | File | What it does |
 |---|---|
 | Choose_Video.py | `find_and_copy_missing_video()`: copies in a not-yet-processed video; exit 3 if there is none |
-| Clear_Folder.py | Empties/recreates `TEMP/`, writes `TEMP/Video_Name.txt` |
+| Clear_Folder.py | Deletes a stale `train.mp4`, empties/recreates `TEMP/`, renames the new video to `train.mp4`, writes `TEMP/Video_Name.txt` |
 | Align_Video.py | `main()`: rectangles and rail angle to align the video (CUDA or CPU edges) |
-| Save_Train_Info.py | Reads `TEMP/Video_Name.txt`, saves the run's output |
+| Save_Train_Info.py | Reads `TEMP/Video_Name.txt`, moves results to `Database/<video>/` (the done marker), deletes `train.mp4` |
 
 ## Video_to_Panorama/
 | File | What it does |

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from paths import DATABASE_DIR, TEMP_DIR
+from paths import DATABASE_DIR, TEMP_DIR, VIDEO_FILE
 
 # Path to the text file that tells us the folder name
 txt_file_path = TEMP_DIR / "Video_Name.txt"
@@ -29,3 +29,8 @@ for file_path in files_to_move:
         print(f"Moved '{file_path}' to '{target_folder}'")
     else:
         print(f"File '{file_path}' does not exist. Skipping.")
+
+# The run is saved: delete train.mp4 so the next run starts from a clean folder
+if VIDEO_FILE.exists():
+    VIDEO_FILE.unlink()
+    print(f"Deleted {VIDEO_FILE}")
