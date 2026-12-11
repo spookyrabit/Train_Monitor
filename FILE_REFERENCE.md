@@ -14,13 +14,13 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 - Car type / engine labels (CLIP) → Car_Proccessing/Label.py
 - Car ID reading (EasyOCR) → Car_Proccessing/Read_IDs.py, Car_Proccessing/id_rules.py, Settings/car_ID_regions*.json, Settings/car_ID_rules.json
 - Add a car type's ID region → Tools/ID_Region_Maker.py, Tools/README.md
-- View pictures / results (Tk) → Tools/Show_Pictures.py
+- View pictures / results (Tk; opt-in `Main_Script.py --view`) → Tools/Show_Pictures.py, Tools/view_window.py
 - Save results of a finished video → Prep/Save_Train_Info.py
 
 ## Root
 | File | What it does |
 |---|---|
-| Main_Script.py | Entry point; runs `RANGE_SCRIPTS` (list at top) in order; stops at the first failed step (exit 3 from Choose_Video = nothing to do, stops quietly) |
+| Main_Script.py | Entry point; runs `RANGE_SCRIPTS` (list at top) in order; stops at the first failed step (exit 3 from Choose_Video = nothing to do, stops quietly); `--view` adds Tools/Show_Pictures.py before the save (`steps`) |
 | paths.py | Folder paths (`ROOT`, `VIDEOS_DIR`, `DATABASE_DIR`, `TEMP_DIR`, `VIDEO_FILE`) and `PANORAMA_FILE` (PNG), from the file's own folder; `TRAIN_VIDEOS_DIR` overrides Videos |
 | requirements.txt | Python dependencies |
 
@@ -66,7 +66,8 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 | File | What it does |
 |---|---|
 | ID_Region_Maker.py | OpenCV tool to draw ID regions; writes `Settings/New_car_region.json` |
-| Show_Pictures.py | Tk `PanoramaViewer`; also a step in `Main_Script.py` |
+| Show_Pictures.py | Tk `PanoramaViewer`: resizes only the strip on screen, redraws on scroll/zoom; opt-in step (`--view`); no display = message, exit 0 |
+| view_window.py | Viewer math without Tk: `scale_limits`, `draw_range`, `needs_redraw`, `clip_to_range`, `visible_splits`, `layout` |
 | README.md | Steps to add a car type with ID_Region_Maker |
 
 Ignored (not listed): `TEMP/`, `Database`, `*.mp4`, `*.csv`, `*.xlsx`.
