@@ -16,9 +16,14 @@ Post-alignment rectangle tracking and panorama generation:
 import cv2
 import numpy as np
 import math
+import sys
 from pathlib import Path
 from tqdm import tqdm
 import csv
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import PANORAMA_FILE  # noqa: E402
+from panorama_io import PanoramaBuffer, save_image  # noqa: E402
 
 # =========================
 # USER-TUNABLE PARAMETERS
@@ -56,7 +61,7 @@ EMA_ALPHA = 0.25
 
 # Output files
 DEBUG_VIDEO = "TEMP/debug_shapetrack.mp4"
-OUTPUT_PANORAMA = "TEMP/train_panorama.jpg"
+OUTPUT_PANORAMA = str(PANORAMA_FILE)  # PNG: JPEG fails above 65,500 px wide
 OUTPUT_META = "TEMP/panorama_meta.csv"
 
 # =========================
@@ -173,7 +178,7 @@ def main():
     scan_x_px = int(w * SCAN_X)
 
     prev_rects = []
-    panorama_strips = []
+    panorama = None  # PanoramaBuffer, made with the first frame's real size
     meta = []
     ema_dx = 0.0
     first_measure = True
@@ -222,8 +227,9 @@ def main():
         # Panorama strip sampling
         strip_w = BASE_STRIP_WIDTH
         strip_x = scan_x_px - strip_w // 2
-        strip = frame[:, strip_x:strip_x + strip_w, :].copy()
-        panorama_strips.append(strip)
+        if panorama is None:
+            panorama = PanoramaBuffer(frame.shape[0], strip_w, total_frames, frame.shape[2])
+        panorama.add(frame[:, strip_x:strip_x + strip_w, :])
         cumulative_distance_full += ema_dx
 
         # Preview
@@ -255,10 +261,10 @@ def main():
     cv2.destroyAllWindows()
 
     # build panorama
-    if len(panorama_strips) > 0:
-        panorama = np.hstack(panorama_strips)
-        cv2.imwrite(OUTPUT_PANORAMA, panorama)
-        print(f"Saved panorama: {Path(OUTPUT_PANORAMA).resolve()} width={panorama.shape[1]}")
+    if panorama is not None and panorama.count > 0:
+        image = panorama.image()
+        save_image(OUTPUT_PANORAMA, image)
+        print(f"Saved panorama: {Path(OUTPUT_PANORAMA).resolve()} width={image.shape[1]}")
 
     # write metadata
     if len(meta) > 0:

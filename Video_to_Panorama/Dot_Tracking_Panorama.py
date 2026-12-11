@@ -6,15 +6,20 @@ Dynamic train panorama generator using fixed scan line and motion tracking.
 
 import cv2
 import numpy as np
+import sys
 from pathlib import Path
 from tqdm import tqdm
 import csv
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import PANORAMA_FILE  # noqa: E402
+from panorama_io import save_image  # noqa: E402
 
 # ======================================================
 # USER-TUNABLE PARAMETERS
 # ======================================================
 VIDEO_PATH = "train.mp4"
-OUTPUT_PANORAMA = "TEMP/train_panorama.jpg"
+OUTPUT_PANORAMA = str(PANORAMA_FILE)
 OUTPUT_META_CSV = "TEMP/panorama_strips.csv"
 
 FLOW_DOWNSCALE = 0.35
@@ -225,7 +230,7 @@ def main():
 
     if len(panorama)>0:
         panorama_img = np.concatenate(panorama,axis=1)
-        cv2.imwrite(OUTPUT_PANORAMA,panorama_img,[int(cv2.IMWRITE_JPEG_QUALITY),95])
+        save_image(OUTPUT_PANORAMA, panorama_img)
         print(f"✅ Saved panorama: {Path(OUTPUT_PANORAMA).absolute()} (width={panorama_img.shape[1]} px)")
     else:
         print("⚠️ No strips captured.")

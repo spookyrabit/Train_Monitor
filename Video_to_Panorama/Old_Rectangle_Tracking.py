@@ -8,6 +8,7 @@ This version removes the automatic horizontal alignment / rotation step.
 
 import cv2
 import numpy as np
+import sys
 from pathlib import Path
 from tqdm import tqdm
 import csv
@@ -15,12 +16,16 @@ import time
 from collections import deque
 import random
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import PANORAMA_FILE  # noqa: E402
+from panorama_io import save_image  # noqa: E402
+
 # -------------------------
 # USER-TUNABLE PARAMETERS
 # -------------------------
 VIDEO_PATH = "train.mp4"
 
-OUTPUT_PANORAMA = "TEMP/train_panorama.jpg"
+OUTPUT_PANORAMA = str(PANORAMA_FILE)
 OUTPUT_META = "TEMP/panorama_meta.csv"
 OUTPUT_DEBUG_VIDEO = "TEMP/debug_shapetrack.mp4"
 
@@ -307,7 +312,7 @@ def main():
 
     if len(panorama_strips)>0:
         pano = np.concatenate(list(panorama_strips), axis=1)
-        cv2.imwrite(OUTPUT_PANORAMA, pano,[int(cv2.IMWRITE_JPEG_QUALITY),95])
+        save_image(OUTPUT_PANORAMA, pano)
         print(f"Saved panorama: {Path(OUTPUT_PANORAMA).absolute()} width={pano.shape[1]}")
     else:
         print("No strips captured; adjust thresholds or spacing")

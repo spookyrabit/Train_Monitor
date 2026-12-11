@@ -10,3 +10,5 @@ VIDEOS_DIR = Path(os.environ.get("TRAIN_VIDEOS_DIR", ROOT / "Videos"))
 DATABASE_DIR = ROOT / "Database"
 TEMP_DIR = ROOT / "TEMP"
 VIDEO_FILE = ROOT / "train.mp4"
+# The panorama is PNG: JPEG cannot hold an image wider than 65,500 px (a train video of about 62 s).
+PANORAMA_FILE = TEMP_DIR / "train_panorama.png"

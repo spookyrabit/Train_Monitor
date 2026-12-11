@@ -4,9 +4,14 @@ from scipy.signal import find_peaks, savgol_filter
 import matplotlib.pyplot as plt
 import csv
 import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import PANORAMA_FILE  # noqa: E402
 
 # === CONFIG ===
-INPUT_PATH = "TEMP/train_panorama.jpg"
+INPUT_PATH = str(PANORAMA_FILE)
 OUTPUT_VIS = "TEMP/train_car_boundaries.jpg"
 OUTPUT_DIR = "TEMP/train_cars"
 OUTPUT_CSV = "TEMP/split_metadata.csv"
