@@ -8,6 +8,8 @@ import easyocr
 import re
 import sys
 
+from id_rules import apply_car_rules, get_rule, read_regions
+
 # =======================================
 # GPU AUTO-FALLBACK HANDLER
 # =======================================
@@ -138,33 +140,6 @@ def preprocess_image(img, allow_color=False):
     return img
 
 # =======================================
-# TEXT CLEANUP
-# =======================================
-def clean_text(raw_text):
-    text = re.sub(r'[^A-Za-z0-9]+', '', raw_text)
-    return text.strip()
-
-# =======================================
-# APPLY RULES
-# =======================================
-def apply_car_rules(label, raw_texts):
-    rule = RULES.get(label, RULES.get("Unknown", {}))
-    regions_to_use = rule.get("regions_to_use", len(raw_texts))
-    join_mode = rule.get("join_mode", "concat")
-    combine_strategy = rule.get("combine_strategy", "all")
-
-    selected_texts = raw_texts[:regions_to_use]
-    if not selected_texts:
-        return ""
-
-    if combine_strategy == "first":
-        combined = selected_texts[0]
-    else:
-        combined = "_".join(selected_texts) if join_mode == "underscore" else "".join(selected_texts)
-
-    return clean_text(combined)
-
-# =======================================
 # OCR PROCESS
 # =======================================
 def process_car(filename, label):
@@ -178,16 +153,16 @@ def process_car(filename, label):
         print(f"⚠️ Failed to load: {filename}")
         return ""
 
+    rule = get_rule(RULES, label)
     allow_color = RULES.get(label, {}).get("allow_color", False)
     crops = extract_text_regions(image, label)
 
-    raw_texts = []
-    for idx, crop in enumerate(crops):
+    def read_region(idx, crop):
+        """OCR of one region plus its debug overlay. A failure gives "" so the region numbers stay in place."""
         try:
             proc = preprocess_image(crop, allow_color)
             results = reader.readtext(proc)
             merged_text = " ".join([t[1] for t in results])
-            raw_texts.append(merged_text)
 
             # Debug overlay
             debug = crop.copy()
@@ -197,10 +172,13 @@ def process_car(filename, label):
                 cv2.putText(debug, text, (pts[0][0], pts[0][1] - 5),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
             cv2.imwrite(os.path.join(OUTPUT_FOLDER, f"{filename[:-4]}_region{idx+1}.jpg"), debug)
+            return merged_text
         except Exception as e:
             print(f"[ERROR] OCR failure on {filename} region {idx+1}: {e}")
+            return ""
 
-    final_id = apply_car_rules(label, raw_texts)
+    raw_texts = read_regions(rule, crops, read_region)
+    final_id = apply_car_rules(RULES, label, raw_texts)
     return final_id or "UNKNOWN"
 
 # =======================================
