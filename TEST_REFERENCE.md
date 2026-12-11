@@ -17,3 +17,6 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 | test_align_angle_rules.py | Prep/align_angle.py: normalise to (-45, 45], clamp, even frame sampling, rail vs body choice, skip for tiny tilt |
 | test_align_body_angle_opencv.py | `cv2.minAreaRect` on drawn rectangles + `normalize_angle` gives the true tilt (skipped without cv2) |
 | test_align_video_synthetic.py | Prep/Align_Video.py on tiny synthetic videos: level = file untouched, tilted = right sign, rotated, repeatable (skipped without cv2) |
+| test_id_rules.py | Car_Proccessing/id_rules.py: first_valid, regions read lazily and capped, older strategies unchanged, real Diesel / Boxcar rules |
+| test_id_rules_settings.py | Settings/car_ID_rules.json vs the region files: no rule asks for more regions than exist, second-location types use them |
+| test_read_ids_second_region.py | Read_IDs.process_car with real Settings + fake OCR: Diesel falls back to the second region, stops after the first good read (skipped without cv2) |

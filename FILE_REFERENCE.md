@@ -12,7 +12,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 - Split panorama into cars → Image_Prep/Split_Panorama.py
 - Crop cars to height → Image_Prep/Crop_To_Car_Height.py
 - Car type / engine labels (CLIP) → Car_Proccessing/Label.py
-- Car ID reading (EasyOCR) → Car_Proccessing/Read_IDs.py, Settings/car_ID_regions*.json, Settings/car_ID_rules.json
+- Car ID reading (EasyOCR) → Car_Proccessing/Read_IDs.py, Car_Proccessing/id_rules.py, Settings/car_ID_regions*.json, Settings/car_ID_rules.json
 - Add a car type's ID region → Tools/ID_Region_Maker.py, Tools/README.md
 - View pictures / results (Tk) → Tools/Show_Pictures.py
 - Save results of a finished video → Prep/Save_Train_Info.py
@@ -52,14 +52,15 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 | File | What it does |
 |---|---|
 | Label.py | CLIP labels: `classify_image_with_height`, `infer_engines_bidirectional`; writes `TEMP/train_car_labels.csv` |
-| Read_IDs.py | EasyOCR IDs in the `Settings/` regions (`init_easyocr`, `main`); writes `TEMP/Train_car_IDs.csv` |
+| Read_IDs.py | EasyOCR IDs in the `Settings/` regions (`init_easyocr`, `process_car`, `main`); writes `TEMP/Train_car_IDs.csv` |
+| id_rules.py | ID rules without OCR: `read_regions` (reads only the regions a rule needs), `apply_car_rules`, strategies all / first / first_valid |
 
 ## Settings/
 | File | What it does |
 |---|---|
 | car_ID_regions.json | ID text regions per car type (main camera) |
 | car_ID_regions_second_location.json | Same, for the second camera location |
-| car_ID_rules.json | Rules for validating/formatting read IDs |
+| car_ID_rules.json | Per car type: `regions_to_use`, `join_mode`, `combine_strategy` (all / first / first_valid); Diesel = 2 regions, first_valid |
 
 ## Tools/
 | File | What it does |
