@@ -1,3 +1,8 @@
+Setup (once):
+- In a venv: `pip install -r requirements.txt` (run it from the repo root).
+- The viewer (Tools/Show_Pictures.py) uses tkinter, which is a system package: `sudo apt install python3-tk`, then check with `python3 -c "import tkinter"`.
+- Without CUDA libraries (CPU only, e.g. for tests): install torch and torchvision from the CPU index first, `pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu`, then `pip install -r requirements.txt`; pip keeps the installed ones (a torchvision from the default index does not match a CPU torch).
+
 To use "Tools/ID_Region_Maker.py"
 
 Step 1: Run the Main Script

@@ -22,7 +22,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 |---|---|
 | Main_Script.py | Entry point; runs `RANGE_SCRIPTS` (list at top) in order; stops at the first failed step (exit 3 from Choose_Video = nothing to do, stops quietly); `--view` adds Tools/Show_Pictures.py before the save (`steps`) |
 | paths.py | Folder paths (`ROOT`, `VIDEOS_DIR`, `DATABASE_DIR`, `TEMP_DIR`, `VIDEO_FILE`) and `PANORAMA_FILE` (PNG), from the file's own folder; `TRAIN_VIDEOS_DIR` overrides Videos |
-| requirements.txt | Python dependencies |
+| requirements.txt | Python packages (torch, easyocr, CLIP from git, opencv pinned); tkinter for the viewer is a system package, see Tools/README.md |
 
 ## Prep/
 | File | What it does |
@@ -68,6 +68,6 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 | ID_Region_Maker.py | OpenCV tool to draw ID regions; writes `Settings/New_car_region.json`; `--label TYPE` shows one type, `--merge` writes the averaged boxes into `Settings/car_ID_regions.json` (backup first); `normalize_box`, `filter_rows`, `average_boxes`, `merge_regions` (no cv2 needed to import) |
 | Show_Pictures.py | Tk `PanoramaViewer`: resizes only the strip on screen, redraws on scroll/zoom; opt-in step (`--view`); no display = message, exit 0 |
 | view_window.py | Viewer math without Tk: `scale_limits`, `draw_range`, `needs_redraw`, `clip_to_range`, `visible_splits`, `layout` |
-| README.md | Steps to add a car type with ID_Region_Maker |
+| README.md | Setup (python3-tk, CPU torch) and the steps to add a car type with ID_Region_Maker |
 
 Ignored (not listed): `TEMP/`, `Database`, `*.mp4`, `*.csv`, `*.xlsx`.
