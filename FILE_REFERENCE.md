@@ -65,7 +65,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Tools/
 | File | What it does |
 |---|---|
-| ID_Region_Maker.py | OpenCV tool to draw ID regions; writes `Settings/New_car_region.json` |
+| ID_Region_Maker.py | OpenCV tool to draw ID regions; writes `Settings/New_car_region.json`; `--label TYPE` shows one type, `--merge` writes the averaged boxes into `Settings/car_ID_regions.json` (backup first); `normalize_box`, `filter_rows`, `average_boxes`, `merge_regions` (no cv2 needed to import) |
 | Show_Pictures.py | Tk `PanoramaViewer`: resizes only the strip on screen, redraws on scroll/zoom; opt-in step (`--view`); no display = message, exit 0 |
 | view_window.py | Viewer math without Tk: `scale_limits`, `draw_range`, `needs_redraw`, `clip_to_range`, `visible_splits`, `layout` |
 | README.md | Steps to add a car type with ID_Region_Maker |
