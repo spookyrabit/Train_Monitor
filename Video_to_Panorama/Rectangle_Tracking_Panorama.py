@@ -245,8 +245,9 @@ def main():
                                           frame.shape[2], any_width=True)
             strip = frame[:, strip_x:strip_x + strip_w, :]
             if ema_dx > 0:
-                # Train moving right: the strips come in reverse order, so mirror each one too and the
-                # panorama is a clean mirror image (without it each strip stays upright inside a reversed row of strips).
+                # Train moving right: the strips come in reverse order, so mirror each one too; the whole panorama
+                # is then a mirror image, and reading_order flips it back at the end (without this mirror each strip
+                # stays upright inside a reversed row of strips, which is no better).
                 strip = strip[:, ::-1, :]
             panorama.add(strip)
         cumulative_distance_full += ema_dx
