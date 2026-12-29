@@ -24,7 +24,7 @@ import csv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from paths import PANORAMA_FILE  # noqa: E402
-from panorama_io import PanoramaBuffer, StripWidths, MIN_STEP_PX, save_image  # noqa: E402
+from panorama_io import PanoramaBuffer, StripWidths, MIN_STEP_PX, reading_order, save_image  # noqa: E402
 
 # =========================
 # USER-TUNABLE PARAMETERS
@@ -245,8 +245,9 @@ def main():
                                           frame.shape[2], any_width=True)
             strip = frame[:, strip_x:strip_x + strip_w, :]
             if ema_dx > 0:
-                # Train moving right: the strips come in reverse order, so mirror each one too and the
-                # panorama is a clean mirror image (without it each strip stays upright inside a reversed row of strips).
+                # Train moving right: the strips come in reverse order, so mirror each one too; the whole panorama
+                # is then a mirror image, and reading_order flips it back at the end (without this mirror each strip
+                # stays upright inside a reversed row of strips, which is no better).
                 strip = strip[:, ::-1, :]
             panorama.add(strip)
         cumulative_distance_full += ema_dx
@@ -291,7 +292,7 @@ def main():
     # build panorama
     if panorama is None or panorama.count == 0:
         raise SystemExit(f"No frame of {VIDEO_PATH} moved the train by {MIN_STEP_PX} px or more: no panorama made")
-    image = panorama.image()
+    image = reading_order(panorama.image(), cumulative_distance_full)
     save_image(OUTPUT_PANORAMA, image)
     print(f"Saved panorama: {Path(OUTPUT_PANORAMA).resolve()} width={image.shape[1]} "
           f"({panorama.count} of {frame_idx} frames used; train moved {widths.travelled:.0f} px)")

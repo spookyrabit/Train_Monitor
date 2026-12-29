@@ -4,7 +4,8 @@
 The train runs fast, stops, then crawls, once to the left and once to the right. Checks: the panorama is as
 wide as the distance the train moved (the sum of |ema_dx| in panorama_meta.csv, and the true distance), the
 strips are wide when fast, thin when slow and absent while stopped, and a car is about as wide in the
-panorama at every steady speed (the old strip was 35 px whatever the speed, so slow cars were stretched).
+panorama at every steady speed (the old strip was 35 px whatever the speed, so slow cars were stretched), and
+the panorama reads like the frames: a window sits 14 px in from each car's left edge, for both directions.
 """
 import csv
 import os
@@ -31,6 +32,8 @@ W, H, FPS = 640, 240, 25.0
 CAR_W, GAP = 100, 20          # bright car bodies with dark gaps between them
 CAR_Y0, CAR_Y1 = 70, 170
 ROW = 150                     # a row through the bodies only (the windows are above it)
+WINDOW_ROW = 110              # a row through the windows
+WINDOW_AT = 14                # px from a car's left edge to the centre of the left window (the right window is 60 px in)
 # (frames, px per frame): fast, stopped, slow
 SEGMENTS = [(40, 14.0), (25, 0.0), (100, 4.0)]
 EMA_LAG_FRAMES = 12           # the smoothed speed needs about this long to catch up after a change
@@ -45,7 +48,7 @@ def draw(offset):
         if x > W or x + CAR_W < 0:
             continue
         cv2.rectangle(frame, (x, CAR_Y0), (x + CAR_W, CAR_Y1), (230, 230, 230), -1)
-        for wx in (x + 15, x + 60):  # two dark windows: more rectangles to track
+        for wx in (x + 10, x + 60):  # two dark windows: more rectangles to track (not symmetric: a mirror image shows it)
             cv2.rectangle(frame, (wx, CAR_Y0 + 20), (wx + 25, CAR_Y0 + 60), (40, 40, 40), -1)
     return frame
 
@@ -104,14 +107,20 @@ def check_direction(sign):
         assert abs(np.mean(slow) - SEGMENTS[2][1]) < 1, np.mean(slow)
         assert len(stopped) > 0 and all(w == 0 for w in stopped), stopped
 
-        # 3. A car is as wide in the panorama (CAR_W) whether the train was fast or slow, in the steady parts.
-        x_of_frame = np.concatenate([[0], np.cumsum(strip_w)])  # panorama column where each frame's strip starts
+        # 3. The panorama is the frames in their own orientation: a train moving right is flipped by reading_order,
+        # so its frame order runs right to left. A car is as wide as CAR_W whether the train was fast or slow (steady
+        # parts), and its left window is dark at WINDOW_AT in the panorama too (a mirror image would not be).
+        x_of_frame = np.concatenate([[0], np.cumsum(strip_w)])  # frame-order column where each frame's strip starts
         steady = [(x_of_frame[EMA_LAG_FRAMES], x_of_frame[fast_end]),
                   (x_of_frame[stop_end + EMA_LAG_FRAMES], width)]
         for lo, hi in steady:
+            if sign > 0:
+                lo, hi = width - hi, width - lo  # the same frames, as columns of the flipped panorama
             cars = [(a, b) for a, b in bright_runs(pano[ROW, :, 0]) if lo < a and b < hi]  # a run touching an end of the range may be cut off
             assert len(cars) >= 2, (sign, lo, hi, cars)
             assert all(abs((b - a) - CAR_W) <= CAR_TOLERANCE * CAR_W for a, b in cars), (sign, lo, hi, cars)
+            for a, b in cars:
+                assert pano[WINDOW_ROW, a + WINDOW_AT, 0] < 128, (sign, a, b)
 
 
 def main():
