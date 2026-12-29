@@ -104,6 +104,9 @@ def check_direction(sign):
         assert abs(np.mean(slow) - SEGMENTS[2][1]) < 1, np.mean(slow)
         assert len(stopped) > 0 and all(w == 0 for w in stopped), stopped
 
+        if sign > 0:  # reading_order flipped it back: undo that, so the columns are in frame order again
+            pano = pano[:, ::-1]
+
         # 3. A car is as wide in the panorama (CAR_W) whether the train was fast or slow, in the steady parts.
         x_of_frame = np.concatenate([[0], np.cumsum(strip_w)])  # panorama column where each frame's strip starts
         steady = [(x_of_frame[EMA_LAG_FRAMES], x_of_frame[fast_end]),

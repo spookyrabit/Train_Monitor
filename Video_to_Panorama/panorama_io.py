@@ -87,6 +87,12 @@ class StripWidths:
         return width
 
 
+def reading_order(image, net_dx):
+    """A train that moved right (net_dx > 0) leaves a mirror image in the panorama (the strips come in
+    reverse order and each is mirrored to match), so flip it back: otherwise no ID on it can be read."""
+    return image[:, ::-1] if net_dx > 0 else image
+
+
 def save_image(path, image, writer=None):
     """Writes image to path; raises RuntimeError (with the size and path) if the write fails.
 
