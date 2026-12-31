@@ -33,3 +33,6 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 | test_show_pictures_no_display.py | Tools/Show_Pictures.py with no DISPLAY prints a message and exits 0 (skipped without ImageTk) |
 | test_show_pictures_no_cars.py | Viewer with a header-only split_metadata.csv draws and zooms (was UnboundLocalError); needs a display |
 | test_show_pictures_memory.py | Viewer on a synthetic 30,000 px panorama at max zoom: drawn strip no wider than the window plus margin, peak RSS under 1 GB (child process, 3 GB address limit); needs a display |
+| test_split_panorama_cars.py | Split_Panorama on a synthetic panorama of 6 cars with dark gaps: 6 segments, splits within a few px of the gaps, one car picture each, outputs in a temp TEMP (skipped without cv2/scipy) |
+| test_crop_car_height.py | Crop_To_Car_Height: `detect_top_bottom` finds a drawn roof and rail; `crop_all` detects once per picture, a picture where no crop fits (bottom found above the top) keeps its full height as a fallback, debug pictures written (skipped without cv2/tqdm) |
+| test_split_crop_run_from_anywhere.py | Split and crop on a temp repo copy, through `Main_Script.run_script` and as scripts from another cwd: outputs in the copy's TEMP, nothing in the cwd (skipped without cv2/scipy/tqdm/matplotlib) |
