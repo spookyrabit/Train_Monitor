@@ -1,22 +1,31 @@
+"""Crop each car picture to the car's height: from just above the car's top to just below the rail.
+
+Reads TEMP/train_cars/*; writes TEMP/train_cars_cropped/ (same file names) and
+TEMP/train_cars_cropped/debug_visual/ (the top line in green, the bottom line in red).
+`detect_top_bottom` and `crop_box` work on one picture; `crop_all` does a folder; `main()` runs it on TEMP.
+"""
+import os
+import sys
+from pathlib import Path
+
 import cv2
 import numpy as np
-import os
 from tqdm import tqdm
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import TEMP_DIR  # noqa: E402
 
 # ======================
 # SETTINGS
 # ======================
-INPUT_FOLDER = "TEMP/train_cars"            # folder containing your cropped train car panoramas
-OUTPUT_FOLDER = "TEMP/train_cars_cropped"   # folder to save height-cropped images
+INPUT_FOLDER = TEMP_DIR / "train_cars"            # one picture per car, from Split_Panorama
+OUTPUT_FOLDER = TEMP_DIR / "train_cars_cropped"   # height-cropped pictures
 TOP_PADDING = 20                            # pixels to add above detected top
 BOTTOM_PADDING = 10                         # pixels to add below detected rail
 RAIL_THRESHOLD_RATIO = 0.99                 # fraction of max Sobel response to detect rail
 TOP_DIFF_THRESHOLD = 85                     # threshold for detecting top of car
+IMAGE_EXTENSIONS = (".jpg", ".png", ".jpeg")
 
-# ======================
-# SETUP
-# ======================
-os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
 def detect_top_bottom(img):
     """Detect approximate top and bottom crop boundaries of a train car image."""
@@ -48,86 +57,65 @@ def detect_top_bottom(img):
 
     return top, bottom
 
-# ======================
-# PROCESS ALL IMAGES
-# ======================
-invalid_count = 0
-total_count = 0
 
-for fname in tqdm(os.listdir(INPUT_FOLDER)):
-    if not fname.lower().endswith((".jpg", ".png", ".jpeg")):
-        continue
-
-    path = os.path.join(INPUT_FOLDER, fname)
-    img = cv2.imread(path)
-    if img is None:
-        print(f"⚠️ Skipping {fname}: could not read image file.")
-        continue
-
-    total_count += 1
-    h = img.shape[0]
-    top, bottom = detect_top_bottom(img)
-
-    # Clamp boundaries
-    top = max(0, min(top, h - 1))
-    bottom = max(top + 1, min(bottom, h))
-
-    cropped = img[top:bottom, :]
-
-    # --- Safety Check ---
-    if cropped.size == 0 or cropped.shape[0] <= 1 or cropped.shape[1] <= 1:
-        print(f"⚠️ {fname}: invalid crop (top={top}, bottom={bottom}, h={h}) — saving original image instead.")
-        cropped = img.copy()
-        invalid_count += 1
-
-    out_path = os.path.join(OUTPUT_FOLDER, fname)
-    success = cv2.imwrite(out_path, cropped)
-
-    if not success:
-        print(f"❌ Failed to save image: {fname}")
-    else:
-        print(f"✅ {fname}: saved (crop height={cropped.shape[0]}px, original height={h}px)")
-
-# ======================
-# DEBUG VISUALIZATION
-# ======================
-DEBUG_FOLDER = os.path.join(OUTPUT_FOLDER, "debug_visual")
-os.makedirs(DEBUG_FOLDER, exist_ok=True)
-
-for fname in os.listdir(INPUT_FOLDER):
-    if not fname.lower().endswith((".jpg", ".png", ".jpeg")):
-        continue
-    path = os.path.join(INPUT_FOLDER, fname)
-    img = cv2.imread(path)
-    if img is None:
-        continue
-
-    h = img.shape[0]
+def crop_box(img):
+    """(top, bottom, fallback) rows to keep. fallback=True: the detected crop was too small, keep the whole picture."""
+    h, w = img.shape[:2]
     top, bottom = detect_top_bottom(img)
     top = max(0, min(top, h - 1))
     bottom = max(top + 1, min(bottom, h))
+    if bottom - top <= 1 or w <= 1:
+        return 0, h, True
+    return top, bottom, False
 
-    # Determine if fallback was used
-    fallback = False
-    if bottom - top < 2:
-        fallback = True
-        top, bottom = 0, h
 
-    vis = img.copy()
-    cv2.line(vis, (0, top), (vis.shape[1]-1, top), (0, 255, 0), 2)
-    cv2.line(vis, (0, bottom), (vis.shape[1]-1, bottom), (0, 0, 255), 2)
-    if fallback:
-        cv2.putText(vis, "FALLBACK USED", (20, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3, cv2.LINE_AA)
+def crop_all(in_dir=INPUT_FOLDER, out_dir=OUTPUT_FOLDER):
+    """Crop every picture in in_dir into out_dir, with a debug picture each. Returns (total, fallback count)."""
+    in_dir, out_dir = Path(in_dir), Path(out_dir)
+    debug_dir = out_dir / "debug_visual"
+    os.makedirs(debug_dir, exist_ok=True)
 
-    cv2.imwrite(os.path.join(DEBUG_FOLDER, fname), vis)
+    total = fallbacks = 0
+    for fname in tqdm(sorted(os.listdir(in_dir))):
+        if not fname.lower().endswith(IMAGE_EXTENSIONS):
+            continue
+        img = cv2.imread(str(in_dir / fname))
+        if img is None:
+            print(f"⚠️ Skipping {fname}: could not read image file.")
+            continue
 
-# ======================
-# SUMMARY
-# ======================
-print("\nHeight cropping complete.")
-print(f"Cropped images saved in: {OUTPUT_FOLDER}")
-print(f"Debug visualizations saved in: {DEBUG_FOLDER}")
-print(f"Total images processed: {total_count}")
-print(f"Fallback (full image used): {invalid_count}")
-print(f"Effective success rate: {100 * (1 - invalid_count / max(1, total_count)):.1f}%")
+        total += 1
+        h = img.shape[0]
+        top, bottom, fallback = crop_box(img)
+        if fallback:
+            print(f"⚠️ {fname}: invalid crop (h={h}) — saving original image instead.")
+            fallbacks += 1
+        cropped = img[top:bottom, :]
+
+        if cv2.imwrite(str(out_dir / fname), cropped):
+            print(f"✅ {fname}: saved (crop height={cropped.shape[0]}px, original height={h}px)")
+        else:
+            print(f"❌ Failed to save image: {fname}")
+
+        vis = img.copy()
+        cv2.line(vis, (0, top), (vis.shape[1]-1, top), (0, 255, 0), 2)
+        cv2.line(vis, (0, bottom), (vis.shape[1]-1, bottom), (0, 0, 255), 2)
+        if fallback:
+            cv2.putText(vis, "FALLBACK USED", (20, 40),
+                        cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3, cv2.LINE_AA)
+        cv2.imwrite(str(debug_dir / fname), vis)
+    return total, fallbacks
+
+
+def main(in_dir=INPUT_FOLDER, out_dir=OUTPUT_FOLDER):
+    total, fallbacks = crop_all(in_dir, out_dir)
+    print("\nHeight cropping complete.")
+    print(f"Cropped images saved in: {out_dir}")
+    print(f"Debug visualizations saved in: {Path(out_dir) / 'debug_visual'}")
+    print(f"Total images processed: {total}")
+    print(f"Fallback (full image used): {fallbacks}")
+    print(f"Effective success rate: {100 * (1 - fallbacks / max(1, total)):.1f}%")
+
+
+if __name__ == "__main__":
+    main()
