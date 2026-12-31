@@ -5,7 +5,8 @@ Tilted video with a rail: right size and sign, the video is rotated so a second 
 Tilted video with no rail (body only): the body angle has the right sign and size.
 The same video gives the same angle every time.
 The rotated file keeps every frame. When the writer does not open, or writes only part of the frames,
-main() exits non-zero, train.mp4 is byte-for-byte unchanged and no train.aligned.mp4 is left.
+main() exits non-zero, train.mp4 is byte-for-byte unchanged and no train.aligned.mp4 is left;
+an error in the middle of the write leaves the same.
 """
 import filecmp
 import math
@@ -135,6 +136,27 @@ def main():
             assert code, f"{name}: main() returned {code!r}, not an error"
             assert filecmp.cmp(tmp / "train.mp4", tmp / "tilted.mp4", shallow=False), f"{name}: train.mp4 was replaced"
             assert not (tmp / "train.aligned.mp4").exists(), f"{name}: train.aligned.mp4 left behind"
+
+        # 2c. An error in the middle of the write (here from warpAffine): train.mp4 unchanged, no .aligned.mp4 left.
+        shutil.copy(tmp / "tilted.mp4", tmp / "train.mp4")
+        real_warp, calls = AV.cv2.warpAffine, []
+
+        def failing_warp(*a, **k):
+            calls.append(1)
+            if len(calls) == FRAMES // 2:
+                raise AV.cv2.error("simulated failure")
+            return real_warp(*a, **k)
+        AV.cv2.warpAffine = failing_warp
+        try:
+            AV.main()
+        except AV.cv2.error:
+            pass
+        else:
+            raise AssertionError("the simulated write error did not reach main()")
+        finally:
+            AV.cv2.warpAffine = real_warp
+        assert filecmp.cmp(tmp / "train.mp4", tmp / "tilted.mp4", shallow=False), "error mid-write: train.mp4 was replaced"
+        assert not (tmp / "train.aligned.mp4").exists(), "error mid-write: train.aligned.mp4 left behind"
 
         # 3. Tilted, no rail: the body angle alone is used (weight 1), with the right sign, and is repeatable.
         write_video(tmp / "body_only.mp4", TILT, rail=False)
