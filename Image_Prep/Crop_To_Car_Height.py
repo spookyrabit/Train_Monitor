@@ -55,6 +55,8 @@ def detect_top_bottom(img):
     sobel_y = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
     edge_strength = np.abs(sobel_y).sum(axis=1)[search_from:]
     rail_rows = np.flatnonzero(edge_strength > RAIL_THRESHOLD_RATIO * edge_strength.max())
+    if not rail_rows.size:  # flat below the car: no rail to find
+        return top, top
     bottom = min(h, search_from + int(rail_rows[-1]) + BOTTOM_PADDING)
     return top, bottom
 
