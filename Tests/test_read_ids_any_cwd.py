@@ -48,7 +48,7 @@ def main():
             assert RI.RULES == json.loads((REPO / "Settings" / "car_ID_rules.json").read_text())
             RI.INPUT_FOLDER, RI.LABELS_CSV = work / "cropped", work / "labels.csv"
             RI.OUTPUT_FOLDER, RI.CSV_OUTPUT = work / "filtered", work / "ids.csv"
-            RI.main()
+            assert RI.main() == 0
         finally:
             os.chdir(old_cwd)
         assert list(cwd.iterdir()) == [], f"files made in the current folder: {list(cwd.iterdir())}"
@@ -58,11 +58,7 @@ def main():
 
         # A missing labels CSV stops the run; no placeholder file is written.
         RI.LABELS_CSV = work / "missing.csv"
-        try:
-            RI.main()
-            raise AssertionError("main() went on without a labels CSV")
-        except SystemExit as e:
-            assert "labels CSV" in str(e.code), e.code
+        assert RI.main() == 1, "main() went on without a labels CSV"
         assert not (work / "missing.csv").exists(), "placeholder labels CSV written"
     print("OK")
 

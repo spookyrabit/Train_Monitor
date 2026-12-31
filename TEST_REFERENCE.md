@@ -2,7 +2,7 @@
 
 Run: `python3 Tests/run_all.py` → "X Tests Pass X Fail" + failed names. One test: `python3 Tests/run_all.py <name>`. Exit code 0 = pass.
 
-Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Shared helpers: `Tests/_helpers.py` (`make_layout`, `add_clip`, `run_prep` for the Prep tests; `viewer_skip_reason`, `make_viewer_files`, `load_viewer` for the Show_Pictures tests: synthetic train in a temp TEMP folder; the Tk ones need a display and Pillow's ImageTk, so run them as `xvfb-run -a <venv python> Tests/<test>`; else they print SKIPPED).
+Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Shared helpers: `Tests/_helpers.py` (`make_layout`, `add_clip`, `run_prep`, `write_results` (header-only result CSVs) for the Prep tests; `viewer_skip_reason`, `make_viewer_files`, `load_viewer` for the Show_Pictures tests: synthetic train in a temp TEMP folder; the Tk ones need a display and Pillow's ImageTk, so run them as `xvfb-run -a <venv python> Tests/<test>`; else they print SKIPPED).
 
 | Test | What it checks |
 |---|---|
@@ -12,6 +12,8 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 | test_main_stops_on_failure.py | Main_Script stops at a failed step: later steps don't run, exit non-zero |
 | test_main_stops_when_nothing_to_do.py | Choose_Video exit 3 (nothing to do): Main_Script exits 0, later steps don't run |
 | test_prep_paths.py | `paths.py` constants and Choose_Video, Clear_Folder, Save_Train_Info run from another cwd on a temp layout |
+| test_save_requires_results.py | Save_Train_Info with a missing or 0-byte result CSV: exit non-zero, no Database folder, train.mp4 kept, next Choose_Video picks the same clip; header-only CSVs still save |
+| test_steps_fail_non_zero.py | Label.main and Read_IDs.main (fake torch/CLIP/OCR): 1 for no pictures folder, every picture failed, no labels CSV; 0 and a header-only CSV for no pictures (skipped without cv2/Pillow/tqdm) |
 | test_panorama_buffer.py | `PanoramaBuffer` (Video_to_Panorama/panorama_io.py): strips in order, growth past the reported frame count, wrong-size strip refused |
 | test_panorama_strip_widths.py | `StripWidths` (Video_to_Panorama/panorama_io.py): strips add up to the distance travelled (fraction carried), either direction, none below `MIN_STEP_PX`, cap loses no distance |
 | test_panorama_buffer_any_width.py | `PanoramaBuffer(any_width=True)`: strips of changing width in order, growth, wrong height refused, fixed-width default unchanged |

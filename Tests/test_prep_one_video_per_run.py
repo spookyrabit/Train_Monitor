@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _helpers import make_layout, add_clip, run_prep  # noqa: E402
+from _helpers import write_results, make_layout, add_clip, run_prep  # noqa: E402
 
 FIRST = "10-22-2025 13:22:00"
 SECOND = "10-25-2025 14:10:00"
@@ -16,7 +16,7 @@ SECOND = "10-25-2025 14:10:00"
 def one_run(root, cwd):
     run_prep("Choose_Video.py", cwd, root)
     run_prep("Clear_Folder.py", cwd, root)
-    (root / "TEMP" / "train_car_labels.csv").write_text("a,b\n")  # stands in for the pipeline output
+    write_results(root)  # the pipeline output
     run_prep("Save_Train_Info.py", cwd, root)
 
 
