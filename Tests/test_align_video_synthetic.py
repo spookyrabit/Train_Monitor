@@ -4,6 +4,8 @@ Level video with a rail: the angle is under MIN_ROTATE_ANGLE and the video file 
 Tilted video with a rail: right size and sign, the video is rotated so a second look finds it level.
 Tilted video with no rail (body only): the body angle has the right sign and size.
 The same video gives the same angle every time.
+The rotated file keeps every frame. When the writer does not open, or writes only part of the frames,
+main() exits non-zero, train.mp4 is byte-for-byte unchanged and no train.aligned.mp4 is left.
 """
 import filecmp
 import math
@@ -52,6 +54,44 @@ def write_video(path, deg, rail):
     assert path.stat().st_size > 0
 
 
+def frame_count(path):
+    """Frames that actually read from the file (not the count in its header)."""
+    cap, n = cv2.VideoCapture(str(path)), 0
+    while cap.read()[0]:
+        n += 1
+    cap.release()
+    return n
+
+
+class ClosedWriter:
+    """A VideoWriter that failed to open (for example an unknown codec on this machine)."""
+    def isOpened(self):
+        return False
+
+    def write(self, frame):
+        pass
+
+    def release(self):
+        pass
+
+
+class HalfWriter:
+    """A real VideoWriter that drops every frame after the first half: a write cut short (disk full, crash)."""
+    def __init__(self, real):
+        self.real, self.seen = real, 0
+
+    def isOpened(self):
+        return self.real.isOpened()
+
+    def write(self, frame):
+        self.seen += 1
+        if self.seen <= FRAMES // 2:
+            self.real.write(frame)
+
+    def release(self):
+        self.real.release()
+
+
 def main():
     assert BODY_TOLERANCE < TILT < RAIL_MAX_ANGLE and TILT > MIN_ROTATE_ANGLE
     with tempfile.TemporaryDirectory() as tmp:
@@ -80,6 +120,21 @@ def main():
         after = AV.estimate_angle(tmp / "train.mp4")
         assert abs(after) < 1.0, f"still tilted by {after} after aligning"
         assert not (tmp / "train.aligned.mp4").exists()
+        assert frame_count(tmp / "train.mp4") == FRAMES, f"{frame_count(tmp / 'train.mp4')} frames after aligning"
+
+        # 2b. The writer does not open, or opens and keeps only half the frames: train.mp4 stays as it was.
+        real_writer = AV.cv2.VideoWriter
+        for name, writer in (("no writer", lambda *a: ClosedWriter()),
+                             ("half the frames", lambda *a: HalfWriter(real_writer(*a)))):
+            shutil.copy(tmp / "tilted.mp4", tmp / "train.mp4")
+            AV.cv2.VideoWriter = writer
+            try:
+                code = AV.main()
+            finally:
+                AV.cv2.VideoWriter = real_writer
+            assert code, f"{name}: main() returned {code!r}, not an error"
+            assert filecmp.cmp(tmp / "train.mp4", tmp / "tilted.mp4", shallow=False), f"{name}: train.mp4 was replaced"
+            assert not (tmp / "train.aligned.mp4").exists(), f"{name}: train.aligned.mp4 left behind"
 
         # 3. Tilted, no rail: the body angle alone is used (weight 1), with the right sign, and is repeatable.
         write_video(tmp / "body_only.mp4", TILT, rail=False)
