@@ -51,8 +51,8 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Car_Proccessing/ (spelled this way in the repo)
 | File | What it does |
 |---|---|
-| Label.py | CLIP labels: `classify_image_with_height`, `infer_engines_bidirectional`; writes `TEMP/train_car_labels.csv` |
-| Read_IDs.py | EasyOCR IDs in the `Settings/` regions (`init_easyocr`, `process_car`, `main`); writes `TEMP/Train_car_IDs.csv` |
+| Label.py | CLIP labels: `classify_image_with_height`, `infer_engines_bidirectional`; reads `TEMP_DIR/train_cars_cropped`, writes `TEMP/train_car_labels.csv` |
+| Read_IDs.py | EasyOCR IDs in the `Settings/` regions (`init_easyocr`, `process_car`, `main`); paths from paths.py (`ROOT/Settings`, `TEMP_DIR`); `load_settings` raises `SettingsError` on a missing or broken Settings file (the script stops, nothing is written); a missing labels CSV stops `main`; writes `TEMP/Train_car_IDs.csv` |
 | id_rules.py | ID rules without OCR: `read_regions` (reads only the regions a rule needs), `apply_car_rules`, strategies all / first / first_valid |
 
 ## Settings/
@@ -65,7 +65,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Tools/
 | File | What it does |
 |---|---|
-| ID_Region_Maker.py | OpenCV tool to draw ID regions; writes `Settings/New_car_region.json`; `--label TYPE` shows one type, `--merge` writes the averaged boxes into `Settings/car_ID_regions.json` (backup first); `normalize_box`, `filter_rows`, `average_boxes`, `merge_regions` (no cv2 needed to import) |
+| ID_Region_Maker.py | OpenCV tool to draw ID regions (paths from paths.py, any cwd); writes `Settings/New_car_region.json`; `--label TYPE` shows one type, `--merge` writes the averaged boxes into `Settings/car_ID_regions.json` (backup first); `normalize_box`, `filter_rows`, `average_boxes`, `merge_regions` (no cv2 needed to import) |
 | Show_Pictures.py | Tk `PanoramaViewer`: resizes only the strip on screen, redraws on scroll/zoom; opt-in step (`--view`); no display = message, exit 0 |
 | view_window.py | Viewer math without Tk: `scale_limits`, `draw_range`, `needs_redraw`, `clip_to_range`, `visible_splits`, `layout` |
 | README.md | Setup (python3-tk, CPU torch) and the steps to add a car type with ID_Region_Maker |

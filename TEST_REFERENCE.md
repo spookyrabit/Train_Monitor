@@ -25,6 +25,8 @@ Runner: `Tests/run_all.py` (runs each `Tests/test_*.py`, one test per file). Sha
 | test_id_rules.py | Car_Proccessing/id_rules.py: first_valid, regions read lazily and capped, older strategies unchanged, real Diesel / Boxcar rules |
 | test_id_rules_settings.py | Settings/car_ID_rules.json vs the region files: no rule asks for more regions than exist, second-location types use them |
 | test_read_ids_second_region.py | Read_IDs.process_car with real Settings + fake OCR: Diesel falls back to the second region, stops after the first good read (skipped without cv2) |
+| test_read_ids_any_cwd.py | Read_IDs.main run from another folder with fake OCR: uses the repo Settings, writes nothing into the current folder; a missing labels CSV stops it with no placeholder written (skipped without cv2) |
+| test_read_ids_settings_errors.py | Read_IDs.load_settings on a temp Settings copy: broken JSON, a non-object or a missing file raises SettingsError naming the file; the file is not rewritten (skipped without cv2) |
 | test_main_view_option.py | `Main_Script.main(["--view"])` runs Tools/Show_Pictures.py right before the save; a normal run never does |
 | test_id_region_box_normalize.py | Tools/ID_Region_Maker.normalize_box: reversed drags give the same box, corners clamped to 0..1; average_boxes |
 | test_id_region_label_filter.py | ID_Region_Maker.filter_rows (exact label, all rows without one); `main(--label)` with no match exits 1 |

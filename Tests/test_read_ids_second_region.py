@@ -4,8 +4,6 @@ Diesel Engine: the main region reads nothing -> the second-location text is the 
 text -> the second region is not read at all; both empty -> UNKNOWN. Boxcar: one region, one read.
 easyocr and torch are replaced by tiny fakes, so no models are loaded.
 """
-import os
-import shutil
 import sys
 import tempfile
 import types
@@ -44,12 +42,13 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        shutil.copytree(REPO / "Settings", tmp / "Settings")
         (tmp / "TEMP" / "train_cars_cropped").mkdir(parents=True)
+        (tmp / "TEMP" / "train_cars_filtered").mkdir()
         for name in ("diesel.png", "box.png"):
             cv2.imwrite(str(tmp / "TEMP" / "train_cars_cropped" / name), np.full((120, 400, 3), 128, np.uint8))
-        os.chdir(tmp)           # Read_IDs reads Settings/ and TEMP/ from the current folder
-        import Read_IDs as RI
+        import Read_IDs as RI   # reads the real repo Settings/
+        RI.INPUT_FOLDER = tmp / "TEMP" / "train_cars_cropped"
+        RI.OUTPUT_FOLDER = tmp / "TEMP" / "train_cars_filtered"
 
         def run(filename, label, answers):
             fake.answers, fake.calls = answers, 0
@@ -71,7 +70,6 @@ def main():
         # Boxcar: one region, one read, text unchanged by the new code.
         assert run("box.png", "Boxcar", [["ab", "12-3"]]) == ("ab123", 1)
         assert run("box.png", "Hopper", [["x9"]]) == ("x9", 1)
-        os.chdir(REPO)
     print("OK")
 
 
