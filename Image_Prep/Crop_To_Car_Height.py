@@ -23,38 +23,41 @@ OUTPUT_FOLDER = TEMP_DIR / "train_cars_cropped"   # height-cropped pictures
 TOP_PADDING = 20                            # pixels to add above detected top
 BOTTOM_PADDING = 10                         # pixels to add below detected rail
 RAIL_THRESHOLD_RATIO = 0.99                 # fraction of max Sobel response to detect rail
-TOP_DIFF_THRESHOLD = 85                     # threshold for detecting top of car
+TOP_PIXEL_DIFF = 40                         # a pixel differs from the sky when any colour channel is this far off
+TOP_ROW_SHARE = 0.5                         # the car's top is the first row where this share of pixels differs
+MIN_CAR_SHARE = 0.35                        # a car is at least this share of the picture's height; the rail is searched below that
 IMAGE_EXTENSIONS = (".jpg", ".png", ".jpeg")
 
 
 def detect_top_bottom(img):
-    """Detect approximate top and bottom crop boundaries of a train car image."""
+    """Approximate top and bottom crop rows of a train car picture.
+
+    Top: the first row below the top 10 rows where most pixels differ in colour from those rows (the sky) (colour, not
+    brightness, so a white roof under a pale blue sky still counts). Bottom: the strongest horizontal edge
+    (the rail) at least MIN_CAR_SHARE of the height below the top, so a bright roof line is never taken
+    for the rail. With no room below the top for a car, bottom is returned equal to top (crop_box falls back).
+    """
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape
 
     # --- TOP DETECTION ---
-    bg_rows = gray[0:10, :]
-    bg_mean = np.mean(bg_rows, axis=0)
-
-    top = 0
-    for y in range(h):
-        row = gray[y, :]
-        diff = np.mean(np.abs(row - bg_mean))
-        if diff > TOP_DIFF_THRESHOLD:
-            top = max(0, y - TOP_PADDING)
-            break
+    colour = img.astype(np.int16)
+    bg_rows = 10
+    bg_mean = colour[0:bg_rows].mean(axis=0)
+    differs = (np.abs(colour[bg_rows:] - bg_mean).max(axis=2) > TOP_PIXEL_DIFF).mean(axis=1)
+    car_rows = np.flatnonzero(differs >= TOP_ROW_SHARE)
+    top = max(0, bg_rows + int(car_rows[0]) - TOP_PADDING) if car_rows.size else 0
 
     # --- BOTTOM DETECTION (RAIL) ---
+    search_from = top + int(MIN_CAR_SHARE * h)
+    if search_from >= h:
+        return top, top
     sobel_y = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
-    edge_strength = np.abs(sobel_y).sum(axis=1)
-    edge_thresh = RAIL_THRESHOLD_RATIO * np.max(edge_strength)
-
-    bottom = h - 1
-    for y in range(h - 1, -1, -1):
-        if edge_strength[y] > edge_thresh:
-            bottom = min(h, y + BOTTOM_PADDING)
-            break
-
+    edge_strength = np.abs(sobel_y).sum(axis=1)[search_from:]
+    rail_rows = np.flatnonzero(edge_strength > RAIL_THRESHOLD_RATIO * edge_strength.max())
+    if not rail_rows.size:  # flat below the car: no rail to find
+        return top, top
+    bottom = min(h, search_from + int(rail_rows[-1]) + BOTTOM_PADDING)
     return top, bottom
 
 
