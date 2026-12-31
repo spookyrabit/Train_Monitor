@@ -12,6 +12,7 @@ The angle rules are in align_angle.py.
 
 Creates: TEMP/first_rotated_preview.jpg and overwrites the input video with an aligned version,
 unless the tilt is under MIN_ROTATE_ANGLE: then the video stays as it is.
+The input is replaced only when every frame was written and the aligned file reads back; else exit 1, input untouched.
 """
 
 import cv2
@@ -19,6 +20,7 @@ import numpy as np
 from pathlib import Path
 from tqdm import tqdm
 import os
+import sys
 
 from align_angle import (RAIL_MAX_ANGLE, ANGLE_SAMPLE_FRAMES, MIN_ROTATE_ANGLE, normalize_angle,
                          sample_frame_indexes, choose_angle, needs_rotation)
@@ -38,6 +40,7 @@ MIN_ASPECT = 0.05
 MAX_ASPECT = 20.0
 MIN_SOLIDITY = 0.1
 RAIL_REGION_HEIGHT_RATIO = 0.35  # bottom 35% of frame used to detect rail lines
+FRAME_COUNT_SLACK = 2  # frames the aligned video may differ from the source (container rounding), or 1% if more
 FORCE_CPU = False
 
 # -------------------------
@@ -176,46 +179,91 @@ def main():
     if not needs_rotation(combined_angle):
         save_preview(VIDEO_PATH)
         print(f"[INFO] Tilt is under {MIN_ROTATE_ANGLE}°: video left as it is.")
-        return
+        return 0
 
     # -------------------------
     # Apply rotation (corrected sign)
     # -------------------------
-    cap = cv2.VideoCapture(VIDEO_PATH)
+    problem = rotate_video(VIDEO_PATH, combined_angle)
+    if problem:
+        print(f"[ERROR] {problem}. {VIDEO_PATH} was left as it is.")
+        return 1
+    print(f"[INFO] Saved verified aligned video → {Path(VIDEO_PATH).absolute()}")
+    print(f"[INFO] Overwrote input safely with aligned version.")
+    return 0
+
+
+def frames_close(got, want):
+    """True when got frames is about want: a container can report a frame or two more or less than were written."""
+    return want > 0 and got > 0 and abs(got - want) <= max(FRAME_COUNT_SLACK, want // 100)
+
+
+def check_aligned(path, written):
+    """Reads the new file back. Returns why it can't replace the video, or None when it opens,
+    has about `written` frames and its first frame reads (that frame is saved as OUTPUT_PREVIEW)."""
+    cap = cv2.VideoCapture(str(path))
+    try:
+        if not cap.isOpened():
+            return f"the aligned video {path} does not open"
+        count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if not frames_close(count, written):
+            return f"the aligned video {path} has {count} frames, {written} were written"
+        ret, preview = cap.read()
+        if not ret:
+            return f"the first frame of the aligned video {path} does not read"
+    finally:
+        cap.release()
+    cv2.imwrite(str(OUTPUT_PREVIEW), preview)
+    return None
+
+
+def rotate_video(video_path, angle):
+    """Writes video_path rotated by angle into <name>.aligned.mp4 and replaces video_path with it only when
+    every frame was written and the new file reads back. Returns None, or why nothing was replaced
+    (the .aligned.mp4 file is then removed and video_path is untouched)."""
+    cap = cv2.VideoCapture(str(video_path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
+    frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    safe_path = str(Path(VIDEO_PATH).with_suffix(".aligned.mp4"))
-    out = cv2.VideoWriter(safe_path, fourcc, fps, (width, height))
+    safe_path = Path(video_path).with_suffix(".aligned.mp4")
+    out = cv2.VideoWriter(str(safe_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
+    opened = out.isOpened()
+    written = 0
+    try:
+        if opened:
+            print(f"[INFO] Rotating {frame_count} frames by {angle:+.2f}°...")
+            rot_mat = cv2.getRotationMatrix2D((width // 2, height // 2), angle, 1.0)
+            bar = tqdm(total=frame_count or None, desc="Aligning")
+            while True:  # read to the end: the reported count can be 0 or a little off
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                out.write(cv2.warpAffine(frame, rot_mat, (width, height),
+                                         flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
+                written += 1
+                bar.update(1)
+            bar.close()
+    finally:
+        cap.release()
+        out.release()
 
-    print(f"[INFO] Rotating {frame_count} frames by {combined_angle:+.2f}°...")
-    rot_mat = cv2.getRotationMatrix2D((width // 2, height // 2), combined_angle, 1.0)
+    problem = None
+    if not opened:
+        problem = f"the video writer for {safe_path} did not open"
+    elif written == 0:
+        problem = f"no frame of {video_path} could be read"
+    elif frame_count and not frames_close(written, frame_count):
+        problem = f"only {written} of {frame_count} frames of {video_path} were read"
+    if problem is None:
+        problem = check_aligned(safe_path, written)
+    if problem:
+        safe_path.unlink(missing_ok=True)
+        return problem
+    os.replace(safe_path, video_path)
+    return None
 
-    success = True
-    for _ in tqdm(range(frame_count), desc="Aligning"):
-        ret, frame = cap.read()
-        if not ret:
-            break
-        rotated = cv2.warpAffine(frame, rot_mat, (width, height),
-                                 flags=cv2.INTER_LINEAR,
-                                 borderMode=cv2.BORDER_REPLICATE)
-        out.write(rotated)
-    cap.release()
-    out.release()
-
-    # Verify output integrity
-    cap2 = cv2.VideoCapture(safe_path)
-    ret, preview = cap2.read()
-    if ret:
-        cv2.imwrite(str(OUTPUT_PREVIEW), preview)
-    cap2.release()
-
-    os.replace(safe_path, VIDEO_PATH)
-    print(f"[INFO] Saved verified aligned video → {Path(VIDEO_PATH).absolute()}")
-    print(f"[INFO] Overwrote input safely with aligned version.")
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
