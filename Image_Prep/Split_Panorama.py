@@ -26,6 +26,15 @@ EDGE_THRESHOLD_FRACTION = 0.55   # relative threshold factor
 MIN_SEGMENT_WIDTH_RATIO = 0.5
 SUSTAINED_COLS = 10
 PADDING = 140
+# A panorama narrower than this cannot hold a car (a short clip, or a train that barely moved): stop with a message.
+MIN_PANORAMA_WIDTH = MIN_PEAK_DISTANCE
+
+
+def savgol_window(n):
+    """SAVGOL_WINDOW, or the largest odd window that fits n columns (scipy refuses a window longer than the data).
+    None when n is too short for any window above SAVGOL_POLY."""
+    window = min(SAVGOL_WINDOW, n if n % 2 else n - 1)
+    return window if window > SAVGOL_POLY else None
 
 
 def edge_profile(img):
@@ -34,7 +43,10 @@ def edge_profile(img):
     gray = cv2.GaussianBlur(gray, (GAUSS_BLUR, GAUSS_BLUR), 0)
     sobelx = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
     column_profile = np.abs(sobelx).mean(axis=0)
-    return savgol_filter(column_profile, SAVGOL_WINDOW, SAVGOL_POLY)
+    window = savgol_window(len(column_profile))
+    if window is None:
+        return column_profile  # too few columns to smooth
+    return savgol_filter(column_profile, window, SAVGOL_POLY)
 
 
 def edge_threshold(smoothed):
@@ -174,6 +186,9 @@ def main(input_path=PANORAMA_FILE, temp_dir=TEMP_DIR):
     img = cv2.imread(str(input_path))
     if img is None:
         raise FileNotFoundError(f"Cannot open {input_path}")
+    if img.shape[1] < MIN_PANORAMA_WIDTH:
+        raise SystemExit(f"[ERROR] The panorama {input_path} is {img.shape[1]} px wide, too narrow to hold a car "
+                         f"(under {MIN_PANORAMA_WIDTH} px; a very short clip, or the train barely moved). No cars split.")
 
     smoothed = edge_profile(img)
     threshold, base_level, peak_level = edge_threshold(smoothed)
