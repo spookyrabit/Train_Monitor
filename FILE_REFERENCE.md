@@ -31,7 +31,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 | Clear_Folder.py | Deletes a stale `train.mp4`, empties/recreates `TEMP/`, renames the new video to `train.mp4`, writes `TEMP/Video_Name.txt` |
 | Align_Video.py | `estimate_angle`, `main()`: rail angle (else body angle) to align the video; skips the rewrite for a tiny tilt; `rotate_video` replaces train.mp4 only when the writer opened, every frame was written and the new file reads back (`check_aligned`), else exit 1 with train.mp4 untouched |
 | align_angle.py | Angle rules without OpenCV: `normalize_angle`, `clamp_angle`, `sample_frame_indexes`, `choose_angle`, `needs_rotation` |
-| Save_Train_Info.py | Reads `TEMP/Video_Name.txt`, moves results to `Database/<video>/` (the done marker), deletes `train.mp4` |
+| Save_Train_Info.py | Reads `TEMP/Video_Name.txt`, moves results to `Database/<video>/` (the done marker), deletes `train.mp4`; a missing or header-less result CSV (`result_problem`) = exit 1, no folder, train.mp4 kept |
 
 ## Video_to_Panorama/
 | File | What it does |
@@ -51,8 +51,8 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Car_Proccessing/ (spelled this way in the repo)
 | File | What it does |
 |---|---|
-| Label.py | CLIP labels: `classify_image_with_height`, engines from label_rules.py; reads `TEMP_DIR/train_cars_cropped`, writes `TEMP/train_car_labels.csv` |
-| Read_IDs.py | EasyOCR IDs in the `Settings/` regions (`init_easyocr`, `process_car`, `main`); paths from paths.py (`ROOT/Settings`, `TEMP_DIR`); `load_settings` raises `SettingsError` on a missing or broken Settings file (the script stops, nothing is written); a missing labels CSV stops `main`; writes `TEMP/Train_car_IDs.csv` |
+| Label.py | CLIP labels: `classify_image_with_height`, engines from label_rules.py; `main()` reads `TEMP_DIR/train_cars_cropped`, writes `TEMP/train_car_labels.csv`; exit 1 when the folder can't be listed, every picture failed or the CSV can't be written (no pictures = header-only CSV, exit 0) |
+| Read_IDs.py | EasyOCR IDs in the `Settings/` regions (`init_easyocr`, `process_car`, `main`); paths from paths.py (`ROOT/Settings`, `TEMP_DIR`); `load_settings` raises `SettingsError` on a missing or broken Settings file (the script stops, nothing is written); `main()` writes `TEMP/Train_car_IDs.csv`; exit 1 on no labels CSV, no pictures folder, every car failed or a failed write (no pictures = header-only CSV, exit 0) |
 | id_rules.py | ID rules without OCR: `read_regions` (reads only the regions a rule needs), `apply_car_rules`, strategies all / first / first_valid |
 | label_rules.py | Label rules without torch/CLIP: `infer_engines_bidirectional` (short cars at both ends -> Diesel Engine; failed rows, height 0, are skipped in the median and the walk), `is_failed` |
 

@@ -187,48 +187,49 @@ def process_car(filename, label):
 # MAIN LOOP
 # =======================================
 def main():
+    """Reads the ID of every car picture and writes CSV_OUTPUT. Returns the exit code: 0 when the CSV is
+    written (no pictures = a valid empty CSV), 1 when the run failed (no labels CSV, the pictures could not
+    be listed, every car failed, or the CSV could not be written), so the video is not saved as done."""
     try:
         label_map = load_labels(LABELS_CSV)
     except (OSError, csv.Error) as e:
-        sys.exit(f"[FATAL] Could not read the labels CSV {LABELS_CSV} (did Label.py run?): {e}")
-    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
-    all_rows = []
+        print(f"[FATAL] Could not read the labels CSV {LABELS_CSV} (did Label.py run?): {e}")
+        return 1
     try:
-        image_files = sorted([f for f in os.listdir(INPUT_FOLDER)
-                              if f.lower().endswith(('.jpg', '.png'))])
-    except Exception as e:
-        print(f"[FATAL] Could not list images: {e}")
-        image_files = []
+        image_files = sorted(f for f in os.listdir(INPUT_FOLDER) if f.lower().endswith(('.jpg', '.png')))
+    except OSError as e:
+        print(f"[FATAL] Could not list images in {INPUT_FOLDER}: {e}")
+        return 1
+    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
     print(f"🟩 Processing {len(image_files)} cars...")
-
+    all_rows, errors = [], 0
     for filename in image_files:
         label = label_map.get(filename, "Unknown")
         print(f"🟩 {filename} → {label}")
-
         try:
             id_text = process_car(filename, label)
-            all_rows.append([filename, label, id_text])
         except Exception as e:
             print(f"❌ Error on {filename}: {e}")
-            all_rows.append([filename, label, "UNKNOWN"])
+            id_text, errors = "UNKNOWN", errors + 1
+        all_rows.append([filename, label, id_text])
 
-    # Always write a valid CSV
     try:
+        os.makedirs(os.path.dirname(CSV_OUTPUT), exist_ok=True)
         with open(CSV_OUTPUT, "w", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(["filename", "Car_Type", "ID"])
             writer.writerows(all_rows)
-        print(f"✅ Finished → {CSV_OUTPUT}")
-    except Exception as e:
-        print(f"[FATAL] Could not write output CSV: {e}")
-        os.makedirs(os.path.dirname(CSV_OUTPUT), exist_ok=True)
-        with open(CSV_OUTPUT, "w", newline="") as f:
-            f.write("filename,Car_Type,ID\n")
-        print(f"[INFO] Created empty fallback file → {CSV_OUTPUT}")
-
+    except OSError as e:
+        print(f"[FATAL] Could not write output CSV {CSV_OUTPUT}: {e}")
+        return 1
     print(f"🖼️ Overlays saved → {OUTPUT_FOLDER}")
-    print("[INFO] Read_IDs.py finished (fail-safe mode)")
+    if image_files and errors == len(image_files):
+        print(f"[FATAL] Every one of the {errors} cars failed.")
+        return 1
+    print(f"✅ Finished → {CSV_OUTPUT}")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

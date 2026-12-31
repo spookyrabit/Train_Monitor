@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _helpers import make_layout, add_clip, run_prep  # noqa: E402
+from _helpers import write_results, make_layout, add_clip, run_prep  # noqa: E402
 
 CLIP = "10-22-2025 13:22:00 "  # trailing space, as in the file name "10-22-2025 13:22:00 .mp4"
 
@@ -21,7 +21,7 @@ def main():
 
         run_prep("Choose_Video.py", cwd, root)
         run_prep("Clear_Folder.py", cwd, root)
-        (root / "TEMP" / "train_car_labels.csv").write_text("a,b\n")  # stands in for the pipeline output
+        write_results(root)  # the pipeline output
         run_prep("Save_Train_Info.py", cwd, root)
         assert (root / "Database" / CLIP / "train_car_labels.csv").is_file(), \
             "Save_Train_Info did not create the Database folder under the video's exact name"

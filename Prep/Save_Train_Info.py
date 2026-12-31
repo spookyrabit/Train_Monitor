@@ -1,3 +1,4 @@
+import csv
 import os
 import shutil
 import sys
@@ -9,10 +10,33 @@ from paths import DATABASE_DIR, TEMP_DIR, VIDEO_FILE
 # Path to the text file that tells us the folder name
 txt_file_path = TEMP_DIR / "Video_Name.txt"
 
-# List of files we want to move
+# The result files of a run. Database/<video>/ is the done marker, so it is made only when all of them
+# are valid CSVs (a header row; no car rows is a valid empty result).
 files_to_move = [TEMP_DIR / "train_car_labels.csv",
                  TEMP_DIR / "Train_car_IDs.csv"
-                 ]  # Add more file paths here if needed
+                 ]
+
+
+def result_problem(path):
+    """Why path is not a usable result CSV, or None when it is."""
+    if not path.is_file():
+        return "missing"
+    try:
+        with open(path, newline="") as f:
+            header = next(csv.reader(f), None)
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        return f"unreadable ({e})"
+    if not header or not any(cell.strip() for cell in header):
+        return "has no header row"
+    return None
+
+
+problems = [f"{p} {why}" for p in files_to_move if (why := result_problem(p))]
+if problems:
+    print("[ERROR] Not saving: the video stays not done and is tried again next run.")
+    for line in problems:
+        print(f"  {line}")
+    sys.exit(1)
 
 # Read the folder name from the text file
 with open(txt_file_path, "r") as f:
@@ -24,11 +48,8 @@ os.makedirs(target_folder, exist_ok=True)
 
 # Move each file to the target folder
 for file_path in files_to_move:
-    if file_path.exists():
-        shutil.move(file_path, target_folder)
-        print(f"Moved '{file_path}' to '{target_folder}'")
-    else:
-        print(f"File '{file_path}' does not exist. Skipping.")
+    shutil.move(file_path, target_folder)
+    print(f"Moved '{file_path}' to '{target_folder}'")
 
 # The run is saved: delete train.mp4 so the next run starts from a clean folder
 if VIDEO_FILE.exists():

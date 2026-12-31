@@ -103,60 +103,55 @@ def classify_image_with_height(image_path, height_category):
 # -----------------------------
 # Main processing loop
 # -----------------------------
-os.makedirs(os.path.dirname(OUTPUT_CSV), exist_ok=True)
-results = []
+FIELDNAMES = ["filename", "label", "confidence", "height", "height_category"]
 
-try:
-    images = [
-        f for f in os.listdir(INPUT_FOLDER)
-        if f.lower().endswith((".png", ".jpg", ".jpeg"))
-    ]
-    images.sort()
 
+def failed_row(img_name):
+    return {"filename": img_name, "label": "Unknown", "confidence": 0.0, "height": 0, "height_category": "Unknown"}
+
+
+def main():
+    """Labels every car picture and writes OUTPUT_CSV. Returns the exit code: 0 when the CSV is written
+    (no pictures = a valid empty CSV), 1 when the run failed (no pictures could be listed, every picture
+    failed, or the CSV could not be written), so the video is not saved as done."""
+    try:
+        images = sorted(f for f in os.listdir(INPUT_FOLDER) if f.lower().endswith((".png", ".jpg", ".jpeg")))
+    except OSError as e:
+        print(f"[FATAL] Could not list {INPUT_FOLDER}: {e}")
+        return 1
     if not images:
         print(f"[WARN] No images found in {INPUT_FOLDER}. Writing empty CSV...")
-    else:
-        for img_name in tqdm(images, desc="Classifying"):
-            img_path = os.path.join(INPUT_FOLDER, img_name)
-            try:
-                img_height = Image.open(img_path).height
-                height_category = "Tall" if img_height > HEIGHT_THRESHOLD else "Short"
-                label, conf, height = classify_image_with_height(img_path, height_category)
-                results.append({
-                    "filename": img_name,
-                    "label": label,
-                    "confidence": conf,
-                    "height": height,
-                    "height_category": height_category
-                })
-                print(f"{img_name}: label={label}, conf={conf:.3f}, height={height}px, category={height_category}")
-            except Exception as e:
-                print(f"[ERROR] Failed to classify {img_name}: {e}")
-                results.append({
-                    "filename": img_name,
-                    "label": "Unknown",
-                    "confidence": 0.0,
-                    "height": 0,
-                    "height_category": "Unknown"
-                })
 
+    results = []
+    for img_name in tqdm(images, desc="Classifying"):
+        img_path = os.path.join(INPUT_FOLDER, img_name)
+        try:
+            img_height = Image.open(img_path).height
+            height_category = "Tall" if img_height > HEIGHT_THRESHOLD else "Short"
+            label, conf, height = classify_image_with_height(img_path, height_category)
+            results.append({"filename": img_name, "label": label, "confidence": conf,
+                            "height": height, "height_category": height_category})
+            print(f"{img_name}: label={label}, conf={conf:.3f}, height={height}px, category={height_category}")
+        except Exception as e:
+            print(f"[ERROR] Failed to classify {img_name}: {e}")
+            results.append(failed_row(img_name))
     results = infer_engines_bidirectional(results)
 
-except Exception as e:
-    print(f"[FATAL] Classification loop failed: {e}")
-
-finally:
-    # Always produce CSV even if empty
     try:
+        os.makedirs(os.path.dirname(OUTPUT_CSV), exist_ok=True)
         with open(OUTPUT_CSV, "w", newline="") as csvfile:
-            fieldnames = ["filename", "label", "confidence", "height", "height_category"]
-            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+            writer = csv.DictWriter(csvfile, fieldnames=FIELDNAMES)
             writer.writeheader()
-            for row in results:
-                writer.writerow(row)
-        print(f"[INFO] Classification complete → {OUTPUT_CSV}")
-    except Exception as e:
+            writer.writerows(results)
+    except OSError as e:
         print(f"[FATAL] Could not write {OUTPUT_CSV}: {e}")
-        with open(OUTPUT_CSV, "w", newline="") as f:
-            f.write("filename,label,confidence,height,height_category\n")
-        print(f"[INFO] Created empty fallback file → {OUTPUT_CSV}")
+        return 1
+    if images and all(r["height"] == 0 for r in results):
+        print(f"[FATAL] None of the {len(images)} pictures could be classified.")
+        return 1
+    print(f"[INFO] Classification complete → {OUTPUT_CSV}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

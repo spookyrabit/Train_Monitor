@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
-from _helpers import make_layout, add_clip, run_prep  # noqa: E402
+from _helpers import write_results, make_layout, add_clip, run_prep  # noqa: E402
 
 CLIP = "10-22-2025 13:22:00"
 
@@ -36,7 +36,7 @@ def main():
         assert (root / "train.mp4").is_file()
 
         # 4. Save_Train_Info moves TEMP results into Database/<clip>.
-        (root / "TEMP" / "train_car_labels.csv").write_text("a,b\n")
+        write_results(root)
         run_prep("Save_Train_Info.py", other_cwd, root)
         assert (root / "Database" / CLIP / "train_car_labels.csv").is_file()
         assert not (other_cwd / "Database").exists(), "a file was written under the cwd"

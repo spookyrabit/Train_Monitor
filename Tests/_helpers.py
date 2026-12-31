@@ -30,6 +30,16 @@ def add_clip(root, name):
     (root / "Videos" / f"{name}.mp4").write_bytes(b"not a real video")
 
 
+LABELS_HEADER = "filename,label,confidence,height,height_category\n"
+IDS_HEADER = "filename,Car_Type,ID\n"
+
+
+def write_results(root):
+    """Both result CSVs in TEMP/ as Label.py and Read_IDs.py write them for a train with no cars (header only)."""
+    (root / "TEMP" / "train_car_labels.csv").write_text(LABELS_HEADER)
+    (root / "TEMP" / "Train_car_IDs.csv").write_text(IDS_HEADER)
+
+
 def run_prep(script, cwd, root):
     """Runs Prep/<script> from cwd and asserts it exits 0. TRAIN_VIDEOS_DIR is removed from the env."""
     env = {k: v for k, v in os.environ.items() if k != "TRAIN_VIDEOS_DIR"}
