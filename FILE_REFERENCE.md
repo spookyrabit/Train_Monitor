@@ -29,7 +29,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 |---|---|
 | Choose_Video.py | `find_and_copy_missing_video()`: copies in a not-yet-processed video; exit 3 if there is none |
 | Clear_Folder.py | Deletes a stale `train.mp4`, empties/recreates `TEMP/`, renames the new video to `train.mp4`, writes `TEMP/Video_Name.txt` |
-| Align_Video.py | `estimate_angle`, `main()`: rail angle (else body angle) to align the video; skips the rewrite for a tiny tilt |
+| Align_Video.py | `estimate_angle`, `main()`: rail angle (else body angle) to align the video; skips the rewrite for a tiny tilt; `rotate_video` replaces train.mp4 only when the writer opened, every frame was written and the new file reads back (`check_aligned`), else exit 1 with train.mp4 untouched |
 | align_angle.py | Angle rules without OpenCV: `normalize_angle`, `clamp_angle`, `sample_frame_indexes`, `choose_angle`, `needs_rotation` |
 | Save_Train_Info.py | Reads `TEMP/Video_Name.txt`, moves results to `Database/<video>/` (the done marker), deletes `train.mp4` |
 
