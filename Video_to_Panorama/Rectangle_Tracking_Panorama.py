@@ -47,7 +47,8 @@ MIN_SOLIDITY = 0.1
 # Panorama sampling
 SCAN_X = 0.5
 # Each frame's strip is |ema_dx| px wide (the distance the train moved since the last frame);
-# a frame with less movement than MIN_STEP_PX adds none (train stopped, or no train yet / any more).
+# a frame with less movement than MIN_STEP_PX adds none (train stopped, or no train yet / any more:
+# NO_MATCH_HOLD_FRAMES frames without a match set the speed to 0).
 # MIN_STEP_PX comes from panorama_io. The slit around SCAN_X must hold the largest step one frame can
 # have: MAX_POINT_DX is the largest dx the tracking accepts, so no strip is wider than MAX_STRIP_WIDTH.
 MAX_STRIP_WIDTH = int(MAX_POINT_DX) + 1
@@ -65,6 +66,10 @@ FORCE_CPU = False
 
 # EMA smoothing
 EMA_ALPHA = 0.25
+# After this many frames in a row with no rectangle match, the train counts as gone (left the frame, or
+# nothing to track): the speed drops to 0, so those frames add no strip. A shorter gap keeps the last speed,
+# so a frame or two without matches in the middle of a train does not cut distance out of the panorama.
+NO_MATCH_HOLD_FRAMES = 5
 
 # Output files
 DEBUG_VIDEO = "TEMP/debug_shapetrack.mp4"
@@ -192,6 +197,7 @@ def main():
     meta = []
     ema_dx = 0.0
     first_measure = True
+    frames_without_match = 0
     cumulative_distance_full = 0.0
 
     pbar = tqdm(total=total_frames, desc="Track+Panorama")
@@ -227,6 +233,7 @@ def main():
 
         # EMA smoothing
         if len(dxs) > 0:
+            frames_without_match = 0
             med_dx = np.median(dxs)
             if first_measure:
                 ema_dx = med_dx
@@ -235,6 +242,11 @@ def main():
                 ema_dx = EMA_ALPHA * med_dx + (1 - EMA_ALPHA) * ema_dx
         else:
             med_dx = 0.0
+            frames_without_match += 1
+            if frames_without_match >= NO_MATCH_HOLD_FRAMES and ema_dx != 0.0:
+                # The train is gone: stop adding strips, and start fresh from the next measured speed.
+                ema_dx = 0.0
+                first_measure = True
 
         # Panorama strip sampling: as wide as the train moved (0 = this frame adds nothing)
         strip_w = widths.next(ema_dx)
