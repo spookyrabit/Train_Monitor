@@ -2,7 +2,7 @@
 
 60 and 120 px wide (narrower than SAVGOL_WINDOW = 101 and than a car): the script stops with a clear message and
 a non-zero exit, no traceback, and writes no split_metadata.csv. edge_profile on such a panorama still gives one
-value per column (the window shrinks to fit). A 200 px wide panorama is smoothed with the full window, as before.
+value per column (the window shrinks to fit); a wide panorama keeps the full window (test_split_panorama_cars checks its output).
 """
 import shutil
 import subprocess
@@ -15,7 +15,6 @@ sys.path.insert(0, str(REPO / "Image_Prep"))
 
 try:
     import cv2
-    import matplotlib  # noqa: F401
     import scipy  # noqa: F401
 except ImportError as err:
     print(f"SKIPPED: {err}")
