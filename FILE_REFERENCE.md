@@ -51,9 +51,10 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Car_Proccessing/ (spelled this way in the repo)
 | File | What it does |
 |---|---|
-| Label.py | CLIP labels: `classify_image_with_height`, `infer_engines_bidirectional`; reads `TEMP_DIR/train_cars_cropped`, writes `TEMP/train_car_labels.csv` |
+| Label.py | CLIP labels: `classify_image_with_height`, engines from label_rules.py; reads `TEMP_DIR/train_cars_cropped`, writes `TEMP/train_car_labels.csv` |
 | Read_IDs.py | EasyOCR IDs in the `Settings/` regions (`init_easyocr`, `process_car`, `main`); paths from paths.py (`ROOT/Settings`, `TEMP_DIR`); `load_settings` raises `SettingsError` on a missing or broken Settings file (the script stops, nothing is written); a missing labels CSV stops `main`; writes `TEMP/Train_car_IDs.csv` |
 | id_rules.py | ID rules without OCR: `read_regions` (reads only the regions a rule needs), `apply_car_rules`, strategies all / first / first_valid |
+| label_rules.py | Label rules without torch/CLIP: `infer_engines_bidirectional` (short cars at both ends -> Diesel Engine; failed rows, height 0, are skipped in the median and the walk), `is_failed` |
 
 ## Settings/
 | File | What it does |
