@@ -1,0 +1,70 @@
+"""Crop_To_Car_Height on drawn cars (needs OpenCV; skipped without it).
+
+detect_top_bottom: a bright car above a strong horizontal rail line gives a top TOP_PADDING above the car's roof
+and a bottom BOTTOM_PADDING below the rail. crop_all crops a folder once per picture and writes a debug picture
+for each; a flat picture (nothing to find) keeps its full height and counts as a fallback.
+"""
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "Image_Prep"))
+
+try:
+    import cv2
+    import tqdm  # noqa: F401
+except ImportError as err:
+    print(f"SKIPPED: {err}")
+    sys.exit(0)
+
+import numpy as np  # noqa: E402
+import Crop_To_Car_Height as cc  # noqa: E402
+
+W, H = 400, 260
+ROOF, CAR_BOTTOM = 70, 190          # rows of the drawn car body
+RAIL_TOP, RAIL_BOTTOM = 205, 210    # rows of the drawn rail (rail_bottom excluded)
+
+
+def make_car():
+    img = np.full((H, W, 3), 30, np.uint8)
+    img[ROOF:CAR_BOTTOM, 20:W - 20] = (150, 150, 150)
+    img[RAIL_TOP:RAIL_BOTTOM, :] = (255, 255, 255)
+    return img
+
+
+def main():
+    top, bottom = cc.detect_top_bottom(make_car())
+    assert top == ROOF - cc.TOP_PADDING, f"top {top}, roof at {ROOF}"
+    want_bottom = RAIL_BOTTOM + cc.BOTTOM_PADDING
+    assert abs(bottom - want_bottom) <= 2, f"bottom {bottom}, rail ends at {RAIL_BOTTOM}"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = Path(tmp) / "train_cars", Path(tmp) / "train_cars_cropped"
+        src.mkdir()
+        cv2.imwrite(str(src / "car_01.jpg"), make_car())
+        cv2.imwrite(str(src / "car_02.png"), np.full((H, W, 3), 90, np.uint8))  # flat: no roof, no rail
+        (src / "notes.txt").write_text("not a picture")
+
+        calls = []
+        real = cc.detect_top_bottom
+        cc.detect_top_bottom = lambda img: calls.append(1) or real(img)
+        try:
+            total, fallbacks = cc.crop_all(src, out)
+        finally:
+            cc.detect_top_bottom = real
+        assert (total, fallbacks) == (2, 1), (total, fallbacks)
+        assert len(calls) == 2, f"detect_top_bottom ran {len(calls)} times for 2 pictures"
+
+        car = cv2.imread(str(out / "car_01.jpg"))
+        assert car is not None and abs(car.shape[0] - (bottom - top)) <= 1 and car.shape[1] == W, car.shape
+        flat = cv2.imread(str(out / "car_02.png"))
+        assert flat is not None and flat.shape[:2] == (H, W), "the fallback did not keep the full picture"
+        for name in ("car_01.jpg", "car_02.png"):
+            assert (out / "debug_visual" / name).is_file(), name
+        assert not (out / "notes.txt").exists()
+    print("OK")
+
+
+if __name__ == "__main__":
+    main()
