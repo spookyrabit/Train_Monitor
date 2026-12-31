@@ -36,7 +36,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Video_to_Panorama/
 | File | What it does |
 |---|---|
-| Rectangle_Tracking_Panorama.py | Active panorama builder: `find_rectangles`, `match_rects`, `main`; each frame's strip is `abs(ema_dx)` px wide (none below `MIN_STEP_PX`), mirrored if the train moves right (`reading_order` flips the whole panorama back); `NO_MATCH_HOLD_FRAMES` frames with no rectangle match set the speed to 0 (no tail after the train leaves); saves `PANORAMA_FILE`, writes `TEMP/panorama_meta.csv` (`strip_w`, `ema_dx`) |
+| Rectangle_Tracking_Panorama.py | Active panorama builder: `slit_speed` (train speed = median optical flow of the moving pixels in a band around the slit; None = no train at the slit), `find_rectangles`, `match_rects` (preview only), `main`; each frame's strip is `abs(ema_dx)` px wide (none below `MIN_STEP_PX`), mirrored if the train moves right (`reading_order` flips the whole panorama back); `NO_MATCH_HOLD_FRAMES` frames with no motion at the slit set the speed to 0 (no tail after the train leaves); saves `PANORAMA_FILE`, writes `TEMP/panorama_meta.csv` (`strip_w`, `ema_dx`) |
 | panorama_io.py | `PanoramaBuffer` (strips into one array; `any_width` = strips of any width), `StripWidths` (speed → whole-pixel strip widths, carries the fraction; `MIN_STEP_PX`), `reading_order` (flips the panorama of a train that moved right), `save_image` (raises if the write fails); used by the builders |
 | Dot_Tracking_Panorama.py | Alternative: feature-point tracking (`main`) |
 | Static_Strip_Panorama.py | Alternative: static strip stitching |

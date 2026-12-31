@@ -7,7 +7,7 @@ strips are wide when fast, thin when slow and absent while stopped, and a car is
 panorama at every steady speed (the old strip was 35 px whatever the speed, so slow cars were stretched), and
 the panorama reads like the frames: a window sits 14 px in from each car's left edge, for both directions.
 At the end the train drives out of the frame and EMPTY_FRAMES empty frames follow: those add no strip
-(the speed drops to 0 once nothing matches), so the panorama gets no tail of empty background.
+(the speed drops to 0 once nothing moves at the slit), so the panorama gets no tail of empty background.
 """
 import csv
 import os

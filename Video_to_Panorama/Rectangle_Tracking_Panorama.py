@@ -48,9 +48,9 @@ MIN_SOLIDITY = 0.1
 SCAN_X = 0.5
 # Each frame's strip is |ema_dx| px wide (the distance the train moved since the last frame);
 # a frame with less movement than MIN_STEP_PX adds none (train stopped, or no train yet / any more:
-# NO_MATCH_HOLD_FRAMES frames without a match set the speed to 0).
+# NO_MATCH_HOLD_FRAMES frames without motion at the slit set the speed to 0).
 # MIN_STEP_PX comes from panorama_io. The slit around SCAN_X must hold the largest step one frame can
-# have: MAX_POINT_DX is the largest dx the tracking accepts, so no strip is wider than MAX_STRIP_WIDTH.
+# have: the flow speed is clamped to MAX_POINT_DX, so no strip is wider than MAX_STRIP_WIDTH.
 MAX_STRIP_WIDTH = int(MAX_POINT_DX) + 1
 # Only sizes the panorama buffer (frames x this); it does not cut anything.
 TYPICAL_STRIP_WIDTH = 35
@@ -66,10 +66,17 @@ FORCE_CPU = False
 
 # EMA smoothing
 EMA_ALPHA = 0.25
-# After this many frames in a row where no rectangle matched at all, the train counts as gone (left the frame, or
-# nothing to track): the speed drops to 0, so those frames add no strip. A shorter gap keeps the last speed,
-# so a frame or two without matches in the middle of a train does not cut distance out of the panorama.
+# After this many frames in a row with no train motion at the slit, the train counts as gone (left the frame, or
+# stopped): the speed drops to 0, so those frames add no strip. A shorter gap keeps the last speed,
+# so a frame or two without motion in the middle of a train does not cut distance out of the panorama.
 NO_MATCH_HOLD_FRAMES = 5
+
+# Train speed from dense optical flow in a band around the slit (SCAN_X). Rectangle matches alone gave a speed
+# on real hand-held videos while no train was in view (tree branches kept matching), which added empty scene
+# to the panorama. The flow sees only what moves through the slit.
+FLOW_BAND = 0.2         # band width around SCAN_X, as a share of the frame width
+FLOW_MIN_PX = 2.0       # a pixel moves when its horizontal flow is at least this (full-size px per frame)
+FLOW_MIN_SHARE = 0.03   # the train is at the slit when at least this share of the band moves
 
 # Output files
 DEBUG_VIDEO = "TEMP/debug_shapetrack.mp4"
@@ -168,6 +175,24 @@ def match_rects(prev, cur, max_dist=MAX_MATCH_DIST):
     return matches, unmatched_prev, unmatched_cur
 
 # -------------------------
+# Optical flow speed at the slit
+# -------------------------
+def slit_speed(prev_gray, gray, scale_x, scan_x_small,
+               band=FLOW_BAND, min_px=FLOW_MIN_PX, min_share=FLOW_MIN_SHARE):
+    """Horizontal speed (full-size px per frame) of what moves through the slit, or None when nothing does.
+
+    prev_gray, gray: the detection-size grey frames. The speed is the median flow of the moving pixels in a
+    band around the slit; None when fewer than min_share of the band's pixels move (no train at the slit)."""
+    flow = cv2.calcOpticalFlowFarneback(prev_gray, gray, None, 0.5, 3, 21, 3, 5, 1.1, 0)
+    half = max(1, int(gray.shape[1] * band / 2))
+    lo, hi = max(0, scan_x_small - half), min(gray.shape[1], scan_x_small + half)
+    fx = flow[:, lo:hi, 0] * scale_x
+    moving = fx[np.abs(fx) >= min_px]
+    if moving.size < min_share * fx.size:
+        return None
+    return float(np.clip(np.median(moving), -MAX_POINT_DX, MAX_POINT_DX))
+
+# -------------------------
 # Main pipeline
 # -------------------------
 def main():
@@ -193,6 +218,8 @@ def main():
     widths = StripWidths(MIN_STEP_PX, max_strip_w)
 
     prev_rects = []
+    prev_gray = None
+    scan_x_small = int(det_w * SCAN_X)
     panorama = None  # PanoramaBuffer, made with the first strip
     meta = []
     ema_dx = 0.0
@@ -231,6 +258,12 @@ def main():
                 x1, y1 = int(cx_cur * scale_x), int(cy_cur * scale_y)
                 cv2.line(frame, (x0, y0), (x1, y1), (0, 255, 0), 1)
 
+        # Speed: the optical flow at the slit (the rectangle matches above are drawn in the preview only)
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        flow_dx = slit_speed(prev_gray, gray, scale_x, scan_x_small) if prev_gray is not None else None
+        prev_gray = gray
+        dxs = [] if flow_dx is None else [flow_dx]
+
         # EMA smoothing
         if len(dxs) > 0:
             med_dx = np.median(dxs)
@@ -241,9 +274,8 @@ def main():
                 ema_dx = EMA_ALPHA * med_dx + (1 - EMA_ALPHA) * ema_dx
         else:
             med_dx = 0.0
-        # Only frames where nothing matched count (not frames whose matches were all filtered out: a very
-        # fast train can do that, and keeps its speed as before).
-        frames_without_match = frames_without_match + 1 if not matches else 0
+        # Frames with no motion at the slit count toward the hold.
+        frames_without_match = frames_without_match + 1 if not dxs else 0
         if not dxs:
             if frames_without_match >= NO_MATCH_HOLD_FRAMES and ema_dx != 0.0:
                 # The train is gone: stop adding strips, and start fresh from the next measured speed.
