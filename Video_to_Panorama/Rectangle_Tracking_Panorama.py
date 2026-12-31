@@ -66,7 +66,7 @@ FORCE_CPU = False
 
 # EMA smoothing
 EMA_ALPHA = 0.25
-# After this many frames in a row with no rectangle match, the train counts as gone (left the frame, or
+# After this many frames in a row where no rectangle matched at all, the train counts as gone (left the frame, or
 # nothing to track): the speed drops to 0, so those frames add no strip. A shorter gap keeps the last speed,
 # so a frame or two without matches in the middle of a train does not cut distance out of the panorama.
 NO_MATCH_HOLD_FRAMES = 5
@@ -233,7 +233,6 @@ def main():
 
         # EMA smoothing
         if len(dxs) > 0:
-            frames_without_match = 0
             med_dx = np.median(dxs)
             if first_measure:
                 ema_dx = med_dx
@@ -242,7 +241,10 @@ def main():
                 ema_dx = EMA_ALPHA * med_dx + (1 - EMA_ALPHA) * ema_dx
         else:
             med_dx = 0.0
-            frames_without_match += 1
+        # Only frames where nothing matched count (not frames whose matches were all filtered out: a very
+        # fast train can do that, and keeps its speed as before).
+        frames_without_match = frames_without_match + 1 if not matches else 0
+        if not dxs:
             if frames_without_match >= NO_MATCH_HOLD_FRAMES and ema_dx != 0.0:
                 # The train is gone: stop adding strips, and start fresh from the next measured speed.
                 ema_dx = 0.0
