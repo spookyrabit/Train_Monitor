@@ -40,7 +40,7 @@ MIN_ASPECT = 0.05
 MAX_ASPECT = 20.0
 MIN_SOLIDITY = 0.1
 RAIL_REGION_HEIGHT_RATIO = 0.35  # bottom 35% of frame used to detect rail lines
-FRAME_COUNT_SLACK = 2  # frames the aligned video may differ from the source (container rounding), or 1% if more
+FRAME_COUNT_SLACK = 2  # frames a video's header count may be off by (container rounding)
 FORCE_CPU = False
 
 # -------------------------
@@ -193,14 +193,14 @@ def main():
     return 0
 
 
-def frames_close(got, want):
-    """True when got frames is about want: a container can report a frame or two more or less than were written."""
-    return want > 0 and got > 0 and abs(got - want) <= max(FRAME_COUNT_SLACK, want // 100)
+def frames_close(got, want, share=0.0):
+    """True when got frames is about want: within FRAME_COUNT_SLACK frames, or share of want if that is more."""
+    return want > 0 and got > 0 and abs(got - want) <= max(FRAME_COUNT_SLACK, int(want * share))
 
 
 def check_aligned(path, written):
     """Reads the new file back. Returns why it can't replace the video, or None when it opens,
-    has about `written` frames and its first frame reads (that frame is saved as OUTPUT_PREVIEW)."""
+    has the `written` frames (within FRAME_COUNT_SLACK) and its first frame reads."""
     cap = cv2.VideoCapture(str(path))
     try:
         if not cap.isOpened():
@@ -208,12 +208,10 @@ def check_aligned(path, written):
         count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
         if not frames_close(count, written):
             return f"the aligned video {path} has {count} frames, {written} were written"
-        ret, preview = cap.read()
-        if not ret:
+        if not cap.read()[0]:
             return f"the first frame of the aligned video {path} does not read"
     finally:
         cap.release()
-    cv2.imwrite(str(OUTPUT_PREVIEW), preview)
     return None
 
 
@@ -221,13 +219,26 @@ def rotate_video(video_path, angle):
     """Writes video_path rotated by angle into <name>.aligned.mp4 and replaces video_path with it only when
     every frame was written and the new file reads back. Returns None, or why nothing was replaced
     (the .aligned.mp4 file is then removed and video_path is untouched)."""
+    safe_path = Path(video_path).with_suffix(".aligned.mp4")
+    try:
+        problem = _write_rotated(video_path, safe_path, angle)
+        if problem is None:
+            os.replace(safe_path, video_path)
+    finally:
+        safe_path.unlink(missing_ok=True)  # left only by a failed or interrupted write
+    if problem is None:
+        save_preview(video_path)
+    return problem
+
+
+def _write_rotated(video_path, safe_path, angle):
+    """Writes the rotated frames to safe_path and checks the file. Returns None, or why it can't replace video_path."""
     cap = cv2.VideoCapture(str(video_path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
-    safe_path = Path(video_path).with_suffix(".aligned.mp4")
     out = cv2.VideoWriter(str(safe_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
     opened = out.isOpened()
     written = 0
@@ -254,15 +265,12 @@ def rotate_video(video_path, angle):
         problem = f"the video writer for {safe_path} did not open"
     elif written == 0:
         problem = f"no frame of {video_path} could be read"
-    elif frame_count and not frames_close(written, frame_count):
+    elif frame_count and not frames_close(written, frame_count, share=0.01):
+        # The source's header count can be off by more on a long video, so 1% is allowed here.
         problem = f"only {written} of {frame_count} frames of {video_path} were read"
     if problem is None:
         problem = check_aligned(safe_path, written)
-    if problem:
-        safe_path.unlink(missing_ok=True)
-        return problem
-    os.replace(safe_path, video_path)
-    return None
+    return problem
 
 
 if __name__ == "__main__":
