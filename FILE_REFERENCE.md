@@ -45,7 +45,7 @@ Python pipeline: train video → panorama → cars → car type labels → car I
 ## Image_Prep/
 | File | What it does |
 |---|---|
-| Split_Panorama.py | Finds gaps between cars (scipy peaks), splits the panorama, writes `split_metadata.csv`; steps `edge_profile`, `edge_threshold`, `find_train_range`, `find_split_peaks`, `find_boundaries`, `save_cars`; `main(input_path, temp_dir)` (defaults from paths.py) |
+| Split_Panorama.py | Finds gaps between cars (scipy peaks), splits the panorama, writes `split_metadata.csv`; steps `edge_profile`, `edge_threshold`, `find_train_range`, `find_split_peaks`, `find_boundaries`, `save_cars`; `main(input_path, temp_dir)` (defaults from paths.py); a panorama under `MIN_PANORAMA_WIDTH` stops with a message (exit 1); `savgol_window` shrinks the smoothing window to fit |
 | Crop_To_Car_Height.py | `detect_top_bottom`, `crop_box` (fallback = full picture): crops each car picture to its height; `crop_all(in_dir, out_dir)` detects once per picture and writes `debug_visual/`; `main()` uses `TEMP_DIR` |
 
 ## Car_Proccessing/ (spelled this way in the repo)
