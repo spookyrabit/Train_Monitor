@@ -120,7 +120,7 @@ def check_direction(sign):
         # 2. Wide strips when fast, thin when slow, none once the smoothed speed has dropped under the minimum.
         fast_end, stop_end = SEGMENTS[0][0], SEGMENTS[0][0] + SEGMENTS[1][0]
         fast = strip_w[EMA_LAG_FRAMES:fast_end]
-        slow = strip_w[stop_end + EMA_LAG_FRAMES:]
+        slow = strip_w[stop_end + EMA_LAG_FRAMES:slow_end]
         stopped = strip_w[fast_end + 2 * EMA_LAG_FRAMES:stop_end]
         assert abs(np.mean(fast) - SEGMENTS[0][1]) < 2, np.mean(fast)
         assert abs(np.mean(slow) - SEGMENTS[2][1]) < 1, np.mean(slow)
