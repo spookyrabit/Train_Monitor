@@ -1,16 +1,20 @@
 import os
 import sys
+from pathlib import Path
 from PIL import Image
 import torch
 import clip
 from tqdm import tqdm
 import csv
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import TEMP_DIR  # noqa: E402
+
 # -----------------------------
 # Settings
 # -----------------------------
-INPUT_FOLDER = "TEMP/train_cars_cropped"   # folder with cropped images
-OUTPUT_CSV = "TEMP/train_car_labels.csv"   # output file
+INPUT_FOLDER = TEMP_DIR / "train_cars_cropped"   # folder with cropped images
+OUTPUT_CSV = TEMP_DIR / "train_car_labels.csv"   # output file
 DEVICE = "cpu"  # CPU-only mode (GPU sm_52 not supported on new PyTorch)
 
 # Height threshold for Short vs Tall

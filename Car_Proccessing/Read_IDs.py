@@ -7,8 +7,11 @@ import numpy as np
 import easyocr
 import re
 import sys
+from pathlib import Path
 
-from id_rules import apply_car_rules, get_rule, read_regions
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import ROOT, TEMP_DIR  # noqa: E402
+from id_rules import apply_car_rules, get_rule, read_regions  # noqa: E402
 
 # =======================================
 # GPU AUTO-FALLBACK HANDLER
@@ -42,38 +45,49 @@ def init_easyocr():
 # =======================================
 # SETTINGS
 # =======================================
-INPUT_FOLDER = "TEMP/train_cars_cropped"
-LABELS_CSV = "TEMP/train_car_labels.csv"
-OUTPUT_FOLDER = "TEMP/train_cars_filtered"
-CSV_OUTPUT = "TEMP/Train_car_IDs.csv"
+INPUT_FOLDER = TEMP_DIR / "train_cars_cropped"
+LABELS_CSV = TEMP_DIR / "train_car_labels.csv"
+OUTPUT_FOLDER = TEMP_DIR / "train_cars_filtered"
+CSV_OUTPUT = TEMP_DIR / "Train_car_IDs.csv"
 
-REGION_FILE_MAIN = "Settings/car_ID_regions.json"
-REGION_FILE_SECOND = "Settings/car_ID_regions_second_location.json"
-RULES_FILE = "Settings/car_ID_rules.json"
+SETTINGS_DIR = ROOT / "Settings"
+REGION_FILE_MAIN = "car_ID_regions.json"
+REGION_FILE_SECOND = "car_ID_regions_second_location.json"
+RULES_FILE = "car_ID_rules.json"
 
-os.makedirs(OUTPUT_FOLDER, exist_ok=True)
-os.makedirs("Settings", exist_ok=True)
 
 # =======================================
-# SAFE LOAD JSON HELPERS
+# SETTINGS FILES (never invented: a missing or broken file stops the run)
 # =======================================
-def safe_load_json(path, default):
-    if not os.path.exists(path):
-        print(f"[WARN] Missing {path} — creating default.")
-        with open(path, "w") as f:
-            json.dump(default, f, indent=2)
-        return default
+class SettingsError(Exception):
+    """A Settings file is missing, is not valid JSON, or is not a JSON object."""
+
+
+def load_settings_json(path):
+    path = Path(path)
+    if not path.exists():
+        raise SettingsError(f"Missing settings file {path}")
     try:
         with open(path, "r") as f:
-            return json.load(f)
-    except Exception as e:
-        print(f"[ERROR] Could not read {path}: {e} — using default.")
-        return default
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise SettingsError(f"Could not read settings file {path}: {e}") from e
+    if not isinstance(data, dict):
+        raise SettingsError(f"Settings file {path} must hold a JSON object, not {type(data).__name__}")
+    return data
 
-# Default fallbacks if settings are missing
-REGIONS_MAIN = safe_load_json(REGION_FILE_MAIN, {"Unknown": {"x1": 0.4, "y1": 0.4, "x2": 0.6, "y2": 0.6}})
-REGIONS_SECOND = safe_load_json(REGION_FILE_SECOND, {})
-RULES = safe_load_json(RULES_FILE, {"Unknown": {"regions_to_use": 1, "join_mode": "concat", "combine_strategy": "first"}})
+
+def load_settings(settings_dir=SETTINGS_DIR):
+    """(main regions, second-location regions, rules) from settings_dir; raises SettingsError."""
+    settings_dir = Path(settings_dir)
+    return tuple(load_settings_json(settings_dir / name)
+                 for name in (REGION_FILE_MAIN, REGION_FILE_SECOND, RULES_FILE))
+
+
+try:
+    REGIONS_MAIN, REGIONS_SECOND, RULES = load_settings()
+except SettingsError as e:
+    sys.exit(f"[FATAL] {e}")
 
 reader = init_easyocr()
 
@@ -81,28 +95,16 @@ reader = init_easyocr()
 # LOAD LABELS (SAFE)
 # =======================================
 def load_labels(csv_path):
+    """filename -> car type from Label.py's CSV. A missing or unreadable CSV raises (no placeholder is written)."""
     label_map = {}
-    if not os.path.exists(csv_path):
-        print(f"[WARN] Label file missing: {csv_path}. Creating placeholder.")
-        os.makedirs(os.path.dirname(csv_path), exist_ok=True)
-        with open(csv_path, "w", newline="") as f:
-            f.write("filename,label,confidence,height,height_category\n")
-        return label_map
-
-    try:
-        with open(csv_path, newline="") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                fname = row.get("filename", "").strip()
-                label = row.get("label", "").strip() or "Unknown"
-                if fname:
-                    label_map[fname] = label
-        print(f"✅ Loaded {len(label_map)} label entries.")
-    except Exception as e:
-        print(f"[ERROR] Failed to read labels CSV: {e}")
+    with open(csv_path, newline="") as f:
+        for row in csv.DictReader(f):
+            fname = (row.get("filename") or "").strip()
+            label = (row.get("label") or "").strip() or "Unknown"
+            if fname:
+                label_map[fname] = label
+    print(f"✅ Loaded {len(label_map)} label entries.")
     return label_map
-
-LABEL_MAP = load_labels(LABELS_CSV)
 
 # =======================================
 # REGION HANDLING
@@ -154,7 +156,7 @@ def process_car(filename, label):
         return ""
 
     rule = get_rule(RULES, label)
-    allow_color = RULES.get(label, {}).get("allow_color", False)
+    allow_color = rule.get("allow_color", False)
     crops = extract_text_regions(image, label)
 
     def read_region(idx, crop):
@@ -185,6 +187,11 @@ def process_car(filename, label):
 # MAIN LOOP
 # =======================================
 def main():
+    try:
+        label_map = load_labels(LABELS_CSV)
+    except (OSError, csv.Error) as e:
+        sys.exit(f"[FATAL] Could not read the labels CSV {LABELS_CSV} (did Label.py run?): {e}")
+    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     all_rows = []
     try:
         image_files = sorted([f for f in os.listdir(INPUT_FOLDER)
@@ -196,7 +203,7 @@ def main():
     print(f"🟩 Processing {len(image_files)} cars...")
 
     for filename in image_files:
-        label = LABEL_MAP.get(filename, "Unknown")
+        label = label_map.get(filename, "Unknown")
         print(f"🟩 {filename} → {label}")
 
         try:

@@ -16,11 +16,15 @@ import os
 import shutil
 import sys
 import time
+from pathlib import Path
 
-LABELS_FILE = "TEMP/train_car_labels.csv"
-IMAGES_FOLDER = "TEMP/train_cars_cropped"
-OUTPUT_FILE = "Settings/New_car_region.json"
-REGIONS_FILE = "Settings/car_ID_regions.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from paths import ROOT, TEMP_DIR  # noqa: E402
+
+LABELS_FILE = TEMP_DIR / "train_car_labels.csv"
+IMAGES_FOLDER = TEMP_DIR / "train_cars_cropped"
+OUTPUT_FILE = ROOT / "Settings" / "New_car_region.json"
+REGIONS_FILE = ROOT / "Settings" / "car_ID_regions.json"
 
 
 def normalize_box(start, end, w, h):
