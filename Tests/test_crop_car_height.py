@@ -2,7 +2,7 @@
 
 detect_top_bottom: a bright car above a strong horizontal rail line gives a top TOP_PADDING above the car's roof
 and a bottom BOTTOM_PADDING below the rail. crop_all crops a folder once per picture and writes a debug picture
-for each; a flat picture (nothing to find) keeps its full height and counts as a fallback.
+for each; a picture whose strongest edge is above the found top keeps its full height and counts as a fallback.
 """
 import sys
 import tempfile
@@ -33,6 +33,16 @@ def make_car():
     return img
 
 
+def make_upside_down():
+    """No crop fits: the strongest horizontal edge (the "rail") is near the top, the "roof" near the bottom,
+    so the bottom is found above the top."""
+    img = np.full((H, W, 3), 130, np.uint8)
+    img[0:5] = 60
+    img[5:10] = 200   # top rows: a full-width 140-step edge, the strongest in the picture (each row stays near their mean)
+    img[H - 10:] = 255  # 125 from the top rows' mean: counts as the roof, but a weaker edge than the top one
+    return img
+
+
 def main():
     top, bottom = cc.detect_top_bottom(make_car())
     assert top == ROOF - cc.TOP_PADDING, f"top {top}, roof at {ROOF}"
@@ -43,7 +53,7 @@ def main():
         src, out = Path(tmp) / "train_cars", Path(tmp) / "train_cars_cropped"
         src.mkdir()
         cv2.imwrite(str(src / "car_01.jpg"), make_car())
-        cv2.imwrite(str(src / "car_02.png"), np.full((H, W, 3), 90, np.uint8))  # flat: no roof, no rail
+        cv2.imwrite(str(src / "car_02.png"), make_upside_down())
         (src / "notes.txt").write_text("not a picture")
 
         calls = []
