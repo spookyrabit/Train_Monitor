@@ -9,6 +9,7 @@ import csv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from paths import TEMP_DIR  # noqa: E402
+from label_rules import infer_engines_bidirectional  # noqa: E402
 
 # -----------------------------
 # Settings
@@ -98,25 +99,6 @@ def classify_image_with_height(image_path, height_category):
     best_idx = similarity.argmax().item()
     confidence = similarity[best_idx].item() / 100.0
     return label_mapping[best_idx], confidence, image.height
-
-def infer_engines_bidirectional(results):
-    """Guess diesel engines at both ends of train sequence."""
-    if not results:
-        return results
-    heights = [r["height"] for r in results]
-    median_height = sorted(heights)[len(heights)//2]
-
-    for r in results:
-        if r["height"] < median_height * 0.9:
-            r["label"] = "Diesel Engine"
-        else:
-            break
-    for r in reversed(results):
-        if r["height"] < median_height * 0.9:
-            r["label"] = "Diesel Engine"
-        else:
-            break
-    return results
 
 # -----------------------------
 # Main processing loop
